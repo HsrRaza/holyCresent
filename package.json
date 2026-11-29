@@ -1,0 +1,19 @@
+{
+  "name": "holy-crescent-platform",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @hces/api --filter @hces/web dev",
+    "dev:api": "pnpm --filter @hces/api dev",
+    "dev:web": "pnpm --filter @hces/web dev",
+    "build": "pnpm --filter @hces/shared build && pnpm --filter @hces/api build && pnpm --filter @hces/web build",
+    "test": "pnpm --filter @hces/api test",
+    "db:migrate": "pnpm --filter @hces/api db:migrate",
+    "db:seed": "pnpm --filter @hces/api db:seed",
+    "typecheck": "pnpm --filter @hces/shared typecheck && pnpm --filter @hces/api typecheck && pnpm --filter @hces/web typecheck"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  }
+}

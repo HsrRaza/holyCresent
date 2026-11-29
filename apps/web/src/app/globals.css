@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+:root {
+  --hces-navy: #1e4356;
+  --hces-navy-dark: #163342;
+  --hces-navy-light: #255269;
+  --hces-crimson: #f7160e;
+  --hces-crimson-hover: #d4120b;
+  --hces-steel: #68a4c4;
+  --hces-surface: #fafafa;
+  --hces-card: #ffffff;
+  --hces-border: #e2e8f0;
+  --hces-text: #1e293b;
+  --hces-muted: #64748b;
+}
+
+body {
+  background-color: var(--hces-surface);
+  color: var(--hces-text);
+  font-family: var(--font-nunito), system-ui, -apple-system, sans-serif;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-poppins), system-ui, -apple-system, sans-serif;
+}

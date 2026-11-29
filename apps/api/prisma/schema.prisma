@@ -1,0 +1,370 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleName {
+  PRINCIPAL
+  TEACHER
+  STUDENT
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  PROMOTED
+  TRANSFERRED
+  COMPLETED
+}
+
+enum AssignmentType {
+  WRITTEN_HOMEWORK
+  IMAGE_TASK
+  PDF_ASSIGNMENT
+  PRACTICE_EXERCISE
+  PROJECT
+}
+
+enum AssignmentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum SubmissionStatus {
+  PENDING
+  SUBMITTED
+  LATE
+  UNDER_REVIEW
+  EVALUATED
+  RESUBMISSION_REQUESTED
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  name        RoleName @unique
+  description String?
+  users       User[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model User {
+  id             String          @id @default(uuid())
+  email          String          @unique
+  passwordHash   String
+  roleId         String
+  role           Role            @relation(fields: [roleId], references: [id])
+  displayName    String
+  isActive       Boolean         @default(true)
+  lastLoginAt    DateTime?
+  deletedAt      DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  sessions       Session[]
+  studentProfile StudentProfile?
+  teacherProfile TeacherProfile?
+  notifications  Notification[]
+  auditLogs      AuditLog[]      @relation("AuditActor")
+
+  @@index([roleId])
+  @@index([isActive, deletedAt])
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  userAgent String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model StudentProfile {
+  id              String              @id @default(uuid())
+  userId          String              @unique
+  user            User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  admissionNumber String              @unique
+  firstName       String
+  lastName        String
+  dateOfBirth     DateTime?
+  gender          Gender?
+  guardianName    String?
+  guardianPhone   String?
+  address         String?
+  deletedAt       DateTime?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  enrollments     StudentEnrollment[]
+  submissions     Submission[]
+
+  @@index([lastName, firstName])
+  @@index([deletedAt])
+}
+
+model TeacherProfile {
+  id                 String              @id @default(uuid())
+  userId             String              @unique
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  employeeCode       String              @unique
+  firstName          String
+  lastName           String
+  phone              String?
+  qualification      String?
+  specialization     String?
+  deletedAt          DateTime?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  classSections      Section[]           @relation("ClassTeacher")
+  teacherAssignments TeacherAssignment[]
+  assignments        Assignment[]
+  evaluations        Evaluation[]
+
+  @@index([lastName, firstName])
+  @@index([deletedAt])
+}
+
+model AcademicYear {
+  id                 String              @id @default(uuid())
+  name               String              @unique
+  startDate          DateTime
+  endDate            DateTime
+  isCurrent          Boolean             @default(false)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  classes            Class[]
+  enrollments        StudentEnrollment[]
+  teacherAssignments TeacherAssignment[]
+  assignments        Assignment[]
+}
+
+model Class {
+  id                 String              @id @default(uuid())
+  name               String
+  gradeNumber        Int
+  academicYearId     String
+  academicYear       AcademicYear        @relation(fields: [academicYearId], references: [id])
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  sections           Section[]
+  enrollments        StudentEnrollment[]
+  teacherAssignments TeacherAssignment[]
+  assignments        Assignment[]
+
+  @@unique([academicYearId, name])
+  @@index([academicYearId, gradeNumber])
+}
+
+model Section {
+  id                 String              @id @default(uuid())
+  name               String
+  classId            String
+  class              Class               @relation(fields: [classId], references: [id], onDelete: Cascade)
+  classTeacherId     String?
+  classTeacher       TeacherProfile?     @relation("ClassTeacher", fields: [classTeacherId], references: [id], onDelete: SetNull)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  enrollments        StudentEnrollment[]
+  teacherAssignments TeacherAssignment[]
+  assignments        Assignment[]
+
+  @@unique([classId, name])
+  @@index([classTeacherId])
+}
+
+model Subject {
+  id                 String              @id @default(uuid())
+  name               String
+  code               String              @unique
+  description        String?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  teacherAssignments TeacherAssignment[]
+  assignments        Assignment[]
+}
+
+model StudentEnrollment {
+  id             String           @id @default(uuid())
+  studentId      String
+  student        StudentProfile   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  academicYearId String
+  academicYear   AcademicYear     @relation(fields: [academicYearId], references: [id])
+  classId        String
+  class          Class            @relation(fields: [classId], references: [id])
+  sectionId      String
+  section        Section          @relation(fields: [sectionId], references: [id])
+  rollNumber     String?
+  status         EnrollmentStatus @default(ACTIVE)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@unique([studentId, academicYearId])
+  @@index([academicYearId, classId, sectionId])
+}
+
+model TeacherAssignment {
+  id             String         @id @default(uuid())
+  teacherId      String
+  teacher        TeacherProfile @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  academicYearId String
+  academicYear   AcademicYear   @relation(fields: [academicYearId], references: [id])
+  classId        String
+  class          Class          @relation(fields: [classId], references: [id])
+  sectionId      String
+  section        Section        @relation(fields: [sectionId], references: [id])
+  subjectId      String
+  subject        Subject        @relation(fields: [subjectId], references: [id])
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@unique([academicYearId, classId, sectionId, subjectId])
+  @@index([teacherId, academicYearId])
+}
+
+model Assignment {
+  id             String           @id @default(uuid())
+  teacherId      String
+  teacher        TeacherProfile   @relation(fields: [teacherId], references: [id])
+  academicYearId String
+  academicYear   AcademicYear     @relation(fields: [academicYearId], references: [id])
+  classId        String
+  class          Class            @relation(fields: [classId], references: [id])
+  sectionId      String
+  section        Section          @relation(fields: [sectionId], references: [id])
+  subjectId      String
+  subject        Subject          @relation(fields: [subjectId], references: [id])
+  title          String
+  instructions   String
+  type           AssignmentType   @default(WRITTEN_HOMEWORK)
+  status         AssignmentStatus @default(DRAFT)
+  maxMarks       Int              @default(100)
+  dueDate        DateTime
+  publishedAt    DateTime?
+  deletedAt      DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  files          AssignmentFile[]
+  submissions    Submission[]
+
+  @@index([teacherId, status, deletedAt])
+  @@index([classId, sectionId, status, deletedAt])
+  @@index([dueDate])
+}
+
+model AssignmentFile {
+  id           String     @id @default(uuid())
+  assignmentId String
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  fileName     String
+  mimeType     String
+  fileSize     Int
+  objectKey    String     @unique
+  createdAt    DateTime   @default(now())
+
+  @@index([assignmentId])
+}
+
+model Submission {
+  id            String           @id @default(uuid())
+  assignmentId  String
+  assignment    Assignment       @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  studentId     String
+  student       StudentProfile   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  status        SubmissionStatus @default(PENDING)
+  submittedAt   DateTime?
+  isLate        Boolean          @default(false)
+  attemptNumber Int              @default(1)
+  studentNotes  String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  files         SubmissionFile[]
+  evaluation    Evaluation?
+
+  @@unique([assignmentId, studentId])
+  @@index([assignmentId, status])
+  @@index([studentId, status])
+}
+
+model SubmissionFile {
+  id           String     @id @default(uuid())
+  submissionId String
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  fileName     String
+  mimeType     String
+  fileSize     Int
+  objectKey    String     @unique
+  pageOrder    Int        @default(0)
+  createdAt    DateTime   @default(now())
+
+  @@index([submissionId, pageOrder])
+}
+
+model Evaluation {
+  id                    String         @id @default(uuid())
+  submissionId          String         @unique
+  submission            Submission     @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  evaluatorId           String
+  evaluator             TeacherProfile @relation(fields: [evaluatorId], references: [id])
+  marksObtained         Int?
+  feedback              String?
+  resubmissionRequested Boolean        @default(false)
+  evaluatedAt           DateTime       @default(now())
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  @@index([evaluatorId])
+}
+
+model Notification {
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  message    String
+  type       String
+  entityType String?
+  entityId   String?
+  isRead     Boolean   @default(false)
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, isRead, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  actor      User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+}
