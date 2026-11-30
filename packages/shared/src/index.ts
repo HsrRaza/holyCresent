@@ -135,3 +135,123 @@ export interface PaginatedResponse<T> {
   pageSize: number;
   totalPages: number;
 }
+
+// ==================== PHASE 2: ACADEMIC MANAGEMENT ====================
+
+export const createAcademicYearSchema = z.object({
+  name: z.string().trim().min(4).max(30),
+  startDate: z.string().min(4),
+  endDate: z.string().min(4),
+  isCurrent: z.boolean().optional().default(false),
+});
+export type CreateAcademicYearInput = z.infer<typeof createAcademicYearSchema>;
+
+export const createClassSchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  gradeNumber: z.coerce.number().int().min(0).max(12),
+  academicYearId: z.string().uuid(),
+});
+export type CreateClassInput = z.infer<typeof createClassSchema>;
+
+export const createSectionSchema = z.object({
+  name: z.string().trim().min(1).max(20),
+  classId: z.string().uuid(),
+  classTeacherId: z.string().uuid().optional().nullable(),
+});
+export type CreateSectionInput = z.infer<typeof createSectionSchema>;
+
+export const createSubjectSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  code: z.string().trim().min(2).max(20),
+  description: z.string().trim().max(300).optional().nullable(),
+});
+export type CreateSubjectInput = z.infer<typeof createSubjectSchema>;
+
+export const enrollStudentSchema = z.object({
+  studentId: z.string().uuid(),
+  academicYearId: z.string().uuid(),
+  classId: z.string().uuid(),
+  sectionId: z.string().uuid(),
+  rollNumber: z.string().trim().max(20).optional().nullable(),
+});
+export type EnrollStudentInput = z.infer<typeof enrollStudentSchema>;
+
+export const createTeacherAssignmentSchema = z.object({
+  teacherId: z.string().uuid(),
+  academicYearId: z.string().uuid(),
+  classId: z.string().uuid(),
+  sectionId: z.string().uuid(),
+  subjectId: z.string().uuid(),
+});
+export type CreateTeacherAssignmentInput = z.infer<
+  typeof createTeacherAssignmentSchema
+>;
+
+// ==================== PHASE 3 & 4: ASSIGNMENTS & SUBMISSIONS ====================
+
+export const requestUploadUrlSchema = z.object({
+  fileName: z.string().trim().min(1).max(180),
+  mimeType: z.enum(ALLOWED_UPLOAD_MIME_TYPES),
+  fileSize: z.coerce.number().int().positive(),
+  purpose: z.enum(["ASSIGNMENT_REF", "SUBMISSION_FILE"]),
+});
+export type RequestUploadUrlInput = z.infer<typeof requestUploadUrlSchema>;
+
+export const createAssignmentSchema = z.object({
+  academicYearId: z.string().uuid(),
+  classId: z.string().uuid(),
+  sectionId: z.string().uuid(),
+  subjectId: z.string().uuid(),
+  title: z.string().trim().min(3).max(150),
+  instructions: z.string().trim().min(5).max(10000),
+  type: AssignmentTypeEnum.default("WRITTEN_HOMEWORK"),
+  status: AssignmentStatusEnum.default("DRAFT"),
+  maxMarks: z.coerce.number().int().min(1).max(1000).default(100),
+  dueDate: z.string().min(4),
+  files: z
+    .array(
+      z.object({
+        fileName: z.string().min(1),
+        mimeType: z.enum(ALLOWED_UPLOAD_MIME_TYPES),
+        fileSize: z.number().int().positive(),
+        objectKey: z.string().min(1),
+      })
+    )
+    .optional()
+    .default([]),
+});
+export type CreateAssignmentInput = z.infer<typeof createAssignmentSchema>;
+
+export const updateAssignmentSchema = z.object({
+  title: z.string().trim().min(3).max(150).optional(),
+  instructions: z.string().trim().min(5).max(10000).optional(),
+  type: AssignmentTypeEnum.optional(),
+  status: AssignmentStatusEnum.optional(),
+  maxMarks: z.coerce.number().int().min(1).max(1000).optional(),
+  dueDate: z.string().min(4).optional(),
+});
+export type UpdateAssignmentInput = z.infer<typeof updateAssignmentSchema>;
+
+export const submitAssignmentSchema = z.object({
+  studentNotes: z.string().trim().max(2000).optional().nullable(),
+  files: z
+    .array(
+      z.object({
+        fileName: z.string().min(1),
+        mimeType: z.enum(ALLOWED_UPLOAD_MIME_TYPES),
+        fileSize: z.number().int().positive(),
+        objectKey: z.string().min(1),
+        pageOrder: z.number().int().min(0).default(0),
+      })
+    )
+    .min(1, "Please upload at least one file before submitting"),
+});
+export type SubmitAssignmentInput = z.infer<typeof submitAssignmentSchema>;
+
+export const evaluateSubmissionSchema = z.object({
+  marksObtained: z.coerce.number().int().min(0).max(1000).optional().nullable(),
+  feedback: z.string().trim().max(2000).optional().nullable(),
+  resubmissionRequested: z.boolean().default(false),
+});
+export type EvaluateSubmissionInput = z.infer<typeof evaluateSubmissionSchema>;
+

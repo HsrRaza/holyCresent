@@ -2,62 +2,95 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Users, UserCheck, School, BookOpen, ArrowRight } from "lucide-react";
+import {
+  Users,
+  UserCheck,
+  School,
+  BookOpen,
+  ClipboardList,
+  Clock,
+  CheckCircle2,
+  ArrowRight,
+} from "lucide-react";
 import { PortalShell } from "@/components/portal-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiFetch } from "@/lib/api";
+import { formatDateTime } from "@/lib/utils";
+
+interface PrincipalDashboardResponse {
+  stats: {
+    totalStudents: number;
+    totalTeachers: number;
+    totalClasses: number;
+    totalSubjects: number;
+    activeAssignments: number;
+    pendingSubmissions: number;
+    completedAssignments: number;
+  };
+  recentActivities: Array<{
+    id: string;
+    action: string;
+    entityType: string;
+    createdAt: string;
+    actor: { displayName: string; email: string } | null;
+  }>;
+}
 
 export default function PrincipalDashboardPage() {
-  const { data: studentsData } = useQuery({
-    queryKey: ["principal", "students", "count"],
-    queryFn: () => apiFetch<{ total: number }>("/principal/students?pageSize=1"),
-  });
-
-  const { data: teachersData } = useQuery({
-    queryKey: ["principal", "teachers", "count"],
-    queryFn: () => apiFetch<{ total: number }>("/principal/teachers?pageSize=1"),
+  const { data } = useQuery({
+    queryKey: ["principal", "dashboard"],
+    queryFn: () =>
+      apiFetch<PrincipalDashboardResponse>("/principal/dashboard"),
   });
 
   const stats = [
     {
       label: "Total Students",
-      value: studentsData?.total ?? "—",
+      value: data?.stats.totalStudents ?? "—",
       icon: Users,
       href: "/principal/students",
     },
     {
       label: "Total Teachers",
-      value: teachersData?.total ?? "—",
+      value: data?.stats.totalTeachers ?? "—",
       icon: UserCheck,
       href: "/principal/teachers",
     },
     {
-      label: "Classes & Sections",
-      value: "Phase 2",
+      label: "Classes",
+      value: data?.stats.totalClasses ?? "—",
       icon: School,
       href: "/principal/academics",
     },
     {
       label: "Subjects",
-      value: "Phase 2",
+      value: data?.stats.totalSubjects ?? "—",
       icon: BookOpen,
       href: "/principal/subjects",
+    },
+    {
+      label: "Active Assignments",
+      value: data?.stats.activeAssignments ?? "—",
+      icon: ClipboardList,
+      href: "/principal/assignments",
+    },
+    {
+      label: "Pending Review",
+      value: data?.stats.pendingSubmissions ?? "—",
+      icon: Clock,
+      href: "/principal/assignments",
+    },
+    {
+      label: "Evaluated Works",
+      value: data?.stats.completedAssignments ?? "—",
+      icon: CheckCircle2,
+      href: "/principal/reports",
     },
   ];
 
   return (
     <PortalShell allowedRole="PRINCIPAL" title="Principal Administration">
       <div className="space-y-6">
-        <div className="rounded-xl border border-slate-200 bg-white p-6">
-          <h2 className="text-xl font-bold text-slate-900">
-            Holy Crescent English School — Administration
-          </h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Manage students, teachers, academic years, classes, subjects, and
-            school-wide assignment progress.
-          </p>
-        </div>
-
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {stats.map((s) => {
             const Icon = s.icon;
@@ -73,7 +106,7 @@ export default function PrincipalDashboardPage() {
                         {s.value}
                       </p>
                     </div>
-                    <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#1e4356]/10 text-[#1e4356]">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#1e4356]/10 text-[#1e4356]">
                       <Icon className="h-5 w-5" />
                     </div>
                   </CardContent>
@@ -83,46 +116,58 @@ export default function PrincipalDashboardPage() {
           })}
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle>Quick Actions — People Management</CardTitle>
+              <CardTitle>Recent Academic & System Activity</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3">
-              <Link
-                href="/principal/students"
-                className="flex items-center justify-between rounded-lg border border-slate-200 p-3.5 text-sm font-medium text-slate-800 hover:bg-slate-50"
-              >
-                <span>Add or Manage Students</span>
-                <ArrowRight className="h-4 w-4 text-slate-400" />
-              </Link>
-              <Link
-                href="/principal/teachers"
-                className="flex items-center justify-between rounded-lg border border-slate-200 p-3.5 text-sm font-medium text-slate-800 hover:bg-slate-50"
-              >
-                <span>Add or Manage Teachers</span>
-                <ArrowRight className="h-4 w-4 text-slate-400" />
-              </Link>
+            <CardContent className="divide-y divide-slate-100">
+              {!data?.recentActivities.length ? (
+                <p className="py-4 text-sm text-slate-500">No recent activity.</p>
+              ) : (
+                data.recentActivities.map((act) => (
+                  <div
+                    key={act.id}
+                    className="flex items-center justify-between py-2.5 text-sm"
+                  >
+                    <div>
+                      <p className="font-semibold text-slate-800">
+                        {act.action.replace(/_/g, " ")}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {act.actor?.displayName ?? "System"} • {act.entityType}
+                      </p>
+                    </div>
+                    <span className="text-xs text-slate-400">
+                      {formatDateTime(act.createdAt)}
+                    </span>
+                  </div>
+                ))
+              )}
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle>School Identity</CardTitle>
+              <CardTitle>Administration Shortcuts</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-2 text-sm text-slate-600">
-              <p>
-                <span className="font-semibold text-slate-800">Institution:</span>{" "}
-                Holy Crescent English School
-              </p>
-              <p>
-                <span className="font-semibold text-slate-800">CBSE Affiliation:</span>{" "}
-                831083
-              </p>
-              <p>
-                <span className="font-semibold text-slate-800">Location:</span>{" "}
-                Kempegowda Circle, Magadi Road, Ijoor, Ramanagara – 562159
-              </p>
+            <CardContent className="space-y-2.5">
+              {[
+                { label: "Manage Students & Enrollments", href: "/principal/students" },
+                { label: "Manage Teachers", href: "/principal/teachers" },
+                { label: "Classes, Sections & Academic Years", href: "/principal/academics" },
+                { label: "Subjects & Teacher Allocations", href: "/principal/subjects" },
+                { label: "Assignment Monitoring & Reports", href: "/principal/reports" },
+              ].map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-sm font-medium text-slate-800 hover:bg-slate-50"
+                >
+                  <span>{link.label}</span>
+                  <ArrowRight className="h-4 w-4 text-slate-400" />
+                </Link>
+              ))}
             </CardContent>
           </Card>
         </div>

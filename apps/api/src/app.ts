@@ -7,7 +7,13 @@ import { env } from "./config/env";
 import { prisma } from "./lib/prisma";
 import { errorHandler } from "./middleware/errorHandler";
 import authRoutes from "./routes/auth.routes";
+import filesRoutes from "./routes/files.routes";
+import notificationsRoutes from "./routes/notifications.routes";
 import principalUsersRoutes from "./routes/principal/users.routes";
+import principalAcademicsRoutes from "./routes/principal/academics.routes";
+import principalMonitoringRoutes from "./routes/principal/monitoring.routes";
+import teacherRoutes from "./routes/teacher.routes";
+import studentRoutes from "./routes/student.routes";
 
 export function createApp() {
   const app = express();
@@ -85,7 +91,13 @@ export function createApp() {
   });
 
   app.use("/api/auth", authRoutes);
+  app.use("/api/files", filesRoutes);
+  app.use("/api/notifications", notificationsRoutes);
   app.use("/api/principal", principalUsersRoutes);
+  app.use("/api/principal", principalAcademicsRoutes);
+  app.use("/api/principal", principalMonitoringRoutes);
+  app.use("/api/teacher", teacherRoutes);
+  app.use("/api/student", studentRoutes);
 
   app.use((_req, res) => {
     res.status(404).json({
