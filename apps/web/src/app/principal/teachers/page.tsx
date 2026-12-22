@@ -1,4 +1,5 @@
 "use client";
+import { Modal } from "@/components/modal";
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -6,11 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Search, UserCheck, UserX, X } from "lucide-react";
 import { toast } from "sonner";
-import {
-  createTeacherSchema,
-  type CreateTeacherInput,
-  type PaginatedResponse,
-} from "@hces/shared";
+import { createTeacherSchema, type CreateTeacherInput, type PaginatedResponse } from "@hces/shared";
 import { PortalShell } from "@/components/portal-shell";
 import { apiFetch, ApiError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -31,6 +28,12 @@ interface TeacherItem {
     email: string;
     isActive: boolean;
   };
+  teacherAssignments: {
+    id: string;
+    class: { name: string };
+    section: { name: string };
+    subject: { name: string };
+  }[];
   _count: {
     teacherAssignments: number;
     assignments: number;
@@ -48,7 +51,7 @@ export default function PrincipalTeachersPage() {
     queryKey: ["principal", "teachers", { search, statusFilter, page }],
     queryFn: () =>
       apiFetch<PaginatedResponse<TeacherItem>>(
-        `/principal/teachers?search=${encodeURIComponent(search)}&status=${statusFilter}&page=${page}&pageSize=15`
+        `/principal/teachers?search=${encodeURIComponent(search)}&status=${statusFilter}&page=${page}&pageSize=15`,
       ),
   });
 
@@ -167,14 +170,25 @@ export default function PrincipalTeachersPage() {
                         <td className="px-4 py-3 font-medium text-slate-900">
                           {teacher.firstName} {teacher.lastName}
                         </td>
-                        <td className="px-4 py-3 text-slate-600">
-                          {teacher.user.email}
-                        </td>
+                        <td className="px-4 py-3 text-slate-600">{teacher.user.email}</td>
                         <td className="px-4 py-3 text-slate-600">
                           {teacher.specialization ?? teacher.qualification ?? "—"}
                         </td>
                         <td className="px-4 py-3 text-slate-600">
-                          {teacher._count.teacherAssignments} classes
+                          <details>
+                            <summary>
+                              {teacher._count.teacherAssignments} allocations ·{" "}
+                              {teacher._count.assignments} assignments
+                            </summary>
+                            {teacher.teacherAssignments?.map((a) => (
+                              <p key={a.id}>
+                                {a.class.name} {a.section.name} · {a.subject.name}
+                              </p>
+                            ))}
+                            <a href="/principal/subjects" className="text-emerald-700 underline">
+                              Manage allocations
+                            </a>
+                          </details>
                         </td>
                         <td className="px-4 py-3">
                           <Badge variant={teacher.user.isActive ? "success" : "danger"}>
@@ -186,6 +200,7 @@ export default function PrincipalTeachersPage() {
                             variant="outline"
                             size="sm"
                             onClick={() =>
+                              confirm("Change access for " + teacher.firstName + "?") &&
                               toggleActiveMutation.mutate({
                                 id: teacher.id,
                                 isActive: !teacher.user.isActive,
@@ -214,11 +229,12 @@ export default function PrincipalTeachersPage() {
       </div>
 
       {showCreate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <Modal title="Create teacher" close={() => setShowCreate(false)}>
           <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-lg font-bold text-slate-900">Add New Teacher</h3>
               <button
+                type="button"
                 onClick={() => setShowCreate(false)}
                 className="rounded-md p-1 text-slate-400 hover:bg-slate-100"
               >
@@ -232,19 +248,25 @@ export default function PrincipalTeachersPage() {
             >
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="field-0"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
                     First Name *
                   </label>
-                  <Input {...register("firstName")} />
+                  <Input id="field-0" {...register("firstName")} />
                   {errors.firstName && (
                     <p className="mt-1 text-xs text-red-600">{errors.firstName.message}</p>
                   )}
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="field-1"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
                     Last Name *
                   </label>
-                  <Input {...register("lastName")} />
+                  <Input id="field-1" {...register("lastName")} />
                   {errors.lastName && (
                     <p className="mt-1 text-xs text-red-600">{errors.lastName.message}</p>
                   )}
@@ -253,21 +275,25 @@ export default function PrincipalTeachersPage() {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="field-2"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
                     Employee Code *
                   </label>
-                  <Input placeholder="TCH-001" {...register("employeeCode")} />
+                  <Input id="field-2" placeholder="TCH-001" {...register("employeeCode")} />
                   {errors.employeeCode && (
-                    <p className="mt-1 text-xs text-red-600">
-                      {errors.employeeCode.message}
-                    </p>
+                    <p className="mt-1 text-xs text-red-600">{errors.employeeCode.message}</p>
                   )}
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="field-3"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
                     Email *
                   </label>
-                  <Input type="email" {...register("email")} />
+                  <Input id="field-3" type="email" {...register("email")} />
                   {errors.email && (
                     <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>
                   )}
@@ -275,10 +301,13 @@ export default function PrincipalTeachersPage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label
+                  htmlFor="field-4"
+                  className="mb-1 block text-xs font-semibold text-slate-700"
+                >
                   Initial Password (min 8 chars) *
                 </label>
-                <Input type="password" {...register("password")} />
+                <Input id="field-4" type="password" {...register("password")} />
                 {errors.password && (
                   <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>
                 )}
@@ -286,25 +315,27 @@ export default function PrincipalTeachersPage() {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="field-5"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
                     Qualification
                   </label>
-                  <Input placeholder="M.Sc., B.Ed." {...register("qualification")} />
+                  <Input id="field-5" placeholder="M.Sc., B.Ed." {...register("qualification")} />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="field-6"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
                     Specialization
                   </label>
-                  <Input placeholder="Mathematics" {...register("specialization")} />
+                  <Input id="field-6" placeholder="Mathematics" {...register("specialization")} />
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowCreate(false)}
-                >
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
+                <Button type="button" variant="outline" onClick={() => setShowCreate(false)}>
                   Cancel
                 </Button>
                 <Button type="submit" variant="primary" disabled={isSubmitting}>
@@ -313,7 +344,7 @@ export default function PrincipalTeachersPage() {
               </div>
             </form>
           </div>
-        </div>
+        </Modal>
       )}
     </PortalShell>
   );

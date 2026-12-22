@@ -18,9 +18,9 @@ export default function HomePage() {
   }, [user, isLoading, router]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#fafafa]">
+    <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]">
       <div className="flex flex-col items-center gap-3 text-slate-600">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#1e4356] border-t-transparent" />
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#142B4A] border-t-transparent" />
         <p className="text-sm font-medium">Loading Holy Crescent Portal...</p>
       </div>
     </div>

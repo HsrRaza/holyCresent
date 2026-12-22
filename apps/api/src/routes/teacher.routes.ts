@@ -1,3 +1,4 @@
+import { verifyAttachments } from "../services/storage.service";
 import { Router } from "express";
 import {
   createAssignmentSchema,
@@ -8,10 +9,7 @@ import { prisma } from "../lib/prisma";
 import { badRequest, forbidden, notFound } from "../lib/errors";
 import { requireAuth, requireRole } from "../middleware/auth.middleware";
 import { recordAuditLog } from "../services/audit.service";
-import {
-  createNotification,
-  createNotificationsBulk,
-} from "../services/notification.service";
+import { createNotification, createNotificationsBulk } from "../services/notification.service";
 
 const router = Router();
 router.use(requireAuth, requireRole("TEACHER"));
@@ -49,7 +47,7 @@ async function notifyStudentsOnPublish(assignment: {
       type: "ASSIGNMENT_PUBLISHED",
       entityType: "Assignment",
       entityId: assignment.id,
-    }))
+    })),
   );
 }
 
@@ -105,6 +103,28 @@ router.get("/dashboard", async (req, res, next) => {
         totalSubmissions,
       },
       recentAssignments,
+      recent: await prisma.submission.findMany({
+        where: { assignment: { teacherId, deletedAt: null }, submittedAt: { not: null } },
+        orderBy: { submittedAt: "desc" },
+        take: 4,
+        select: {
+          id: true,
+          student: { select: { firstName: true, lastName: true } },
+          assignment: { select: { id: true, title: true } },
+        },
+      }),
+      today: await prisma.assignment.findMany({
+        where: {
+          teacherId,
+          deletedAt: null,
+          status: "PUBLISHED",
+          dueDate: {
+            gte: new Date(Math.floor((Date.now() + 19800000) / 86400000) * 86400000 - 19800000),
+            lt: new Date(Math.floor((Date.now() + 19800000) / 86400000) * 86400000 + 66600000),
+          },
+        },
+        select: { id: true, title: true },
+      }),
     });
   } catch (err) {
     next(err);
@@ -154,7 +174,7 @@ router.get("/subjects", async (req, res, next) => {
           studentCount,
           activeAssignments,
         };
-      })
+      }),
     );
 
     res.json({ items: enriched });
@@ -210,10 +230,12 @@ router.post("/assignments", async (req, res, next) => {
 
     if (!allocation) {
       throw forbidden(
-        "You are not assigned to teach this subject for the selected class and section"
+        "You are not assigned to teach this subject for the selected class and section",
       );
     }
 
+    if (Date.parse(data.dueDate) <= Date.now()) throw badRequest("Choose a future deadline.");
+    await verifyAttachments(data.files, "assignments", req.user!.id);
     const assignment = await prisma.assignment.create({
       data: {
         teacherId,
@@ -275,9 +297,17 @@ router.patch("/assignments/:id", async (req, res, next) => {
       throw forbidden("You do not own this assignment");
     }
 
-    const publishingNow =
-      existing.status !== "PUBLISHED" && data.status === "PUBLISHED";
+    const publishingNow = existing.status !== "PUBLISHED" && data.status === "PUBLISHED";
 
+    if (publishingNow) {
+      const { academicYearId, classId, sectionId, subjectId } = existing;
+      const allocation = await prisma.teacherAssignment.findFirst({
+        where: { teacherId, academicYearId, classId, sectionId, subjectId },
+      });
+      if (!allocation) throw forbidden("This teaching allocation is no longer active.");
+    }
+    if ((publishingNow || data.dueDate) && new Date(data.dueDate ?? existing.dueDate) <= new Date())
+      throw badRequest("Choose a future deadline before publishing.");
     const updated = await prisma.assignment.update({
       where: { id },
       data: {
@@ -363,7 +393,7 @@ router.get("/assignments/:id/submissions", async (req, res, next) => {
 
     const totalStudents = enrollments.length;
     const submittedCount = rows.filter(
-      (r) => r.submission && r.submission.status !== "PENDING"
+      (r) => r.submission && !["PENDING", "RESUBMISSION_REQUESTED"].includes(r.submission.status),
     ).length;
     const lateCount = rows.filter((r) => r.submission?.isLate).length;
     const pendingCount = totalStudents - submittedCount;
@@ -409,21 +439,23 @@ router.post("/submissions/:submissionId/evaluate", async (req, res, next) => {
       data.marksObtained !== null &&
       data.marksObtained > submission.assignment.maxMarks
     ) {
-      throw badRequest(
-        `Marks cannot exceed maximum marks (${submission.assignment.maxMarks})`
-      );
+      throw badRequest(`Marks cannot exceed maximum marks (${submission.assignment.maxMarks})`);
     }
 
-    const newStatus = data.resubmissionRequested
-      ? "RESUBMISSION_REQUESTED"
-      : "EVALUATED";
+    if (
+      submission.assignment.deletedAt ||
+      submission.status === "PENDING" ||
+      submission.status === "RESUBMISSION_REQUESTED"
+    )
+      throw badRequest("Wait for the student to submit work.");
+    const newStatus = data.resubmissionRequested ? "RESUBMISSION_REQUESTED" : "EVALUATED";
 
     const result = await prisma.$transaction(async (tx) => {
       const evaluation = await tx.evaluation.upsert({
         where: { submissionId: submission.id },
         update: {
           evaluatorId: teacherId,
-          marksObtained: data.resubmissionRequested ? null : data.marksObtained ?? null,
+          marksObtained: data.resubmissionRequested ? null : (data.marksObtained ?? null),
           feedback: data.feedback ?? null,
           resubmissionRequested: data.resubmissionRequested,
           evaluatedAt: new Date(),
@@ -431,7 +463,7 @@ router.post("/submissions/:submissionId/evaluate", async (req, res, next) => {
         create: {
           submissionId: submission.id,
           evaluatorId: teacherId,
-          marksObtained: data.resubmissionRequested ? null : data.marksObtained ?? null,
+          marksObtained: data.resubmissionRequested ? null : (data.marksObtained ?? null),
           feedback: data.feedback ?? null,
           resubmissionRequested: data.resubmissionRequested,
         },
@@ -447,9 +479,7 @@ router.post("/submissions/:submissionId/evaluate", async (req, res, next) => {
 
     await createNotification({
       userId: submission.student.userId,
-      title: data.resubmissionRequested
-        ? "Resubmission Requested"
-        : "Assignment Evaluated",
+      title: data.resubmissionRequested ? "Resubmission Requested" : "Assignment Evaluated",
       message: data.resubmissionRequested
         ? `Your teacher requested a resubmission for "${submission.assignment.title}".`
         : `Your submission for "${submission.assignment.title}" has been evaluated.${
@@ -457,18 +487,14 @@ router.post("/submissions/:submissionId/evaluate", async (req, res, next) => {
               ? ` Marks: ${data.marksObtained}/${submission.assignment.maxMarks}`
               : ""
           }`,
-      type: data.resubmissionRequested
-        ? "RESUBMISSION_REQUESTED"
-        : "EVALUATION_COMPLETED",
+      type: data.resubmissionRequested ? "RESUBMISSION_REQUESTED" : "EVALUATION_COMPLETED",
       entityType: "Assignment",
       entityId: submission.assignmentId,
     });
 
     await recordAuditLog({
       actorId: req.user!.id,
-      action: data.resubmissionRequested
-        ? "REQUEST_RESUBMISSION"
-        : "EVALUATE_SUBMISSION",
+      action: data.resubmissionRequested ? "REQUEST_RESUBMISSION" : "EVALUATE_SUBMISSION",
       entityType: "Submission",
       entityId: submission.id,
       ipAddress: req.ip,

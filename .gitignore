@@ -8,3 +8,9 @@ build
 *.log
 coverage
 .DS_Store
+
+.open-next
+.wrangler
+.dev.vars
+.demo-data/
+

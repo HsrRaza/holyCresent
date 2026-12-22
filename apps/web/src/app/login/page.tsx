@@ -39,7 +39,7 @@ export default function LoginPage() {
         body: JSON.stringify(values),
       });
       await refetchUser();
-      toast.success(`Welcome back, ${res.user.displayName}`);
+
       router.replace(getPortalHome(res.user.role));
     } catch (err) {
       const msg =
@@ -53,10 +53,10 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
       {/* Left Brand Panel */}
-      <div className="flex flex-col justify-between bg-[#1e4356] px-8 py-10 text-white lg:w-[44%] lg:px-14 lg:py-14">
+      <div className="flex flex-col justify-between bg-[#142B4A] px-6 py-6 text-white lg:w-[44%] lg:px-14 lg:py-14">
         <div>
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#f7160e] text-white shadow-sm">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#059669] text-white shadow-sm">
               <GraduationCap className="h-7 w-7" />
             </div>
             <div>
@@ -69,12 +69,12 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <div className="mt-12 space-y-4">
+          <div className="mt-20 hidden space-y-5 lg:block">
             <span className="inline-block rounded-full bg-white/10 px-3 py-1 text-xs font-semibold tracking-wide text-sky-100">
-              “Knowledge is Power”
+              ACADEMIC PORTAL
             </span>
             <h2 className="text-3xl font-bold leading-tight lg:text-4xl">
-              Academic Management & Learning Portal
+              A clearer view of <span className="text-emerald-300">schoolwork.</span>
             </h2>
             <p className="max-w-md text-sm leading-relaxed text-slate-200">
               A unified digital workspace for the Principal, Teachers, and
@@ -84,7 +84,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <div className="mt-10 border-t border-white/15 pt-6 text-xs text-slate-300">
+        <div className="mt-10 hidden lg:block border-t border-white/15 pt-6 text-xs text-slate-300">
           <p>Kempegowda Circle, Magadi Road, Ijoor, Ramanagara, Karnataka – 562159</p>
           <p className="mt-1 text-slate-400">
             Phone: 080-27275554 • holycrescent1992@gmail.com
@@ -93,12 +93,12 @@ export default function LoginPage() {
       </div>
 
       {/* Right Login Form */}
-      <div className="flex flex-1 items-center justify-center bg-[#fafafa] px-6 py-12">
+      <div className="flex flex-1 items-center justify-center bg-[#F8FAFC] px-6 py-12">
         <div className="w-full max-w-md">
           <div className="mb-8">
-            <h2 className="text-2xl font-bold text-slate-900">Sign in to Portal</h2>
+            <h2 className="text-2xl font-bold text-slate-900">Welcome back</h2>
             <p className="mt-1 text-sm text-slate-500">
-              Use your school email or student admission number
+              Sign in with your school email or admission number.
             </p>
           </div>
 

@@ -1,4 +1,5 @@
 "use client";
+import { Completion } from "@/components/completion";
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -39,8 +40,7 @@ interface PrincipalDashboardResponse {
 export default function PrincipalDashboardPage() {
   const { data } = useQuery({
     queryKey: ["principal", "dashboard"],
-    queryFn: () =>
-      apiFetch<PrincipalDashboardResponse>("/principal/dashboard"),
+    queryFn: () => apiFetch<PrincipalDashboardResponse>("/principal/dashboard"),
   });
 
   const stats = [
@@ -81,7 +81,7 @@ export default function PrincipalDashboardPage() {
       href: "/principal/assignments",
     },
     {
-      label: "Evaluated Works",
+      label: "Evaluated submissions",
       value: data?.stats.completedAssignments ?? "—",
       icon: CheckCircle2,
       href: "/principal/reports",
@@ -89,24 +89,22 @@ export default function PrincipalDashboardPage() {
   ];
 
   return (
-    <PortalShell allowedRole="PRINCIPAL" title="Principal Administration">
+    <PortalShell allowedRole="PRINCIPAL" title="Dashboard">
       <div className="space-y-6">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {stats.map((s) => {
             const Icon = s.icon;
             return (
               <Link key={s.label} href={s.href}>
-                <Card className="transition-colors hover:border-[#1e4356]/40">
+                <Card className="transition-colors hover:border-[#142B4A]/40">
                   <CardContent className="flex items-center justify-between p-5">
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                         {s.label}
                       </p>
-                      <p className="mt-1 text-2xl font-bold text-slate-900">
-                        {s.value}
-                      </p>
+                      <p className="mt-1 text-2xl font-bold text-slate-900">{s.value}</p>
                     </div>
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#1e4356]/10 text-[#1e4356]">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#142B4A]/10 text-[#142B4A]">
                       <Icon className="h-5 w-5" />
                     </div>
                   </CardContent>
@@ -116,6 +114,7 @@ export default function PrincipalDashboardPage() {
           })}
         </div>
 
+        <Completion />
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader>
@@ -126,10 +125,7 @@ export default function PrincipalDashboardPage() {
                 <p className="py-4 text-sm text-slate-500">No recent activity.</p>
               ) : (
                 data.recentActivities.map((act) => (
-                  <div
-                    key={act.id}
-                    className="flex items-center justify-between py-2.5 text-sm"
-                  >
+                  <div key={act.id} className="flex items-center justify-between py-2.5 text-sm">
                     <div>
                       <p className="font-semibold text-slate-800">
                         {act.action.replace(/_/g, " ")}
@@ -138,9 +134,7 @@ export default function PrincipalDashboardPage() {
                         {act.actor?.displayName ?? "System"} • {act.entityType}
                       </p>
                     </div>
-                    <span className="text-xs text-slate-400">
-                      {formatDateTime(act.createdAt)}
-                    </span>
+                    <span className="text-xs text-slate-400">{formatDateTime(act.createdAt)}</span>
                   </div>
                 ))
               )}

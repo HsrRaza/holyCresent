@@ -28,7 +28,7 @@ export default function PrincipalAssignmentsPage() {
     queryKey: ["principal", "assignments", status, overdue],
     queryFn: () =>
       apiFetch<{ items: AssignmentRow[] }>(
-        `/principal/assignments?status=${status}&overdue=${overdue}`
+        `/principal/assignments?status=${status}&overdue=${overdue}`,
       ),
   });
 
@@ -38,11 +38,12 @@ export default function PrincipalAssignmentsPage() {
         <div className="flex flex-wrap items-center gap-3">
           {["ALL", "PUBLISHED", "DRAFT", "ARCHIVED"].map((s) => (
             <button
+              type="button"
               key={s}
               onClick={() => setStatus(s)}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
                 status === s
-                  ? "bg-[#1e4356] text-white"
+                  ? "bg-[#142B4A] text-white"
                   : "border border-slate-200 bg-white text-slate-700"
               }`}
             >
@@ -90,9 +91,7 @@ export default function PrincipalAssignmentsPage() {
                   ) : (
                     data.items.map((a) => (
                       <tr key={a.id}>
-                        <td className="px-4 py-3 font-medium text-slate-900">
-                          {a.title}
-                        </td>
+                        <td className="px-4 py-3 font-medium text-slate-900">{a.title}</td>
                         <td className="px-4 py-3 text-slate-600">{a.subject.name}</td>
                         <td className="px-4 py-3 text-slate-600">
                           {a.class.name} - {a.section.name}
@@ -100,18 +99,12 @@ export default function PrincipalAssignmentsPage() {
                         <td className="px-4 py-3 text-slate-600">
                           {a.teacher.firstName} {a.teacher.lastName}
                         </td>
-                        <td className="px-4 py-3 text-slate-600">
-                          {formatDate(a.dueDate)}
-                        </td>
+                        <td className="px-4 py-3 text-slate-600">{formatDate(a.dueDate)}</td>
                         <td className="px-4 py-3 font-semibold text-slate-800">
                           {a._count.submissions}
                         </td>
                         <td className="px-4 py-3">
-                          <Badge
-                            variant={
-                              a.status === "PUBLISHED" ? "success" : "default"
-                            }
-                          >
+                          <Badge variant={a.status === "PUBLISHED" ? "success" : "default"}>
                             {a.status}
                           </Badge>
                         </td>

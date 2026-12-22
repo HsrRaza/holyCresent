@@ -1,13 +1,13 @@
 @import "tailwindcss";
 
 :root {
-  --hces-navy: #1e4356;
-  --hces-navy-dark: #163342;
-  --hces-navy-light: #255269;
-  --hces-crimson: #f7160e;
-  --hces-crimson-hover: #d4120b;
+  --hces-navy: #142B4A;
+  --hces-navy-dark: #0e2038;
+  --hces-navy-light: #24456b;
+  --hces-accent: #059669;
+  --hces-accent-hover: #047857;
   --hces-steel: #68a4c4;
-  --hces-surface: #fafafa;
+  --hces-surface: #F8FAFC;
   --hces-card: #ffffff;
   --hces-border: #e2e8f0;
   --hces-text: #1e293b;
@@ -17,9 +17,28 @@
 body {
   background-color: var(--hces-surface);
   color: var(--hces-text);
-  font-family: var(--font-nunito), system-ui, -apple-system, sans-serif;
+  font-family: "Inter Variable", system-ui, -apple-system, sans-serif;
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-poppins), system-ui, -apple-system, sans-serif;
+  font-family: "Inter Variable", system-ui, -apple-system, sans-serif;
 }
+
+body {font-variant-numeric:tabular-nums;letter-spacing:-.012em}
+main {width:100%;max-width:1500px;margin-inline:auto}
+h1,h2,h3 {letter-spacing:-.025em}
+button,summary {cursor:pointer}
+button:disabled{cursor:wait}
+:focus-visible{outline:3px solid #059669;outline-offset:3px}
+th {letter-spacing:.045em}
+tbody tr:hover{background:#f8fafc}
+table td {vertical-align:middle}
+input[type=date] {background:white;border:1px solid #cbd5e1;border-radius:8px;padding:7px}
+.skeleton {min-height:100px;border-radius:14px;background:#e2e8f0;animation:pulse 1.4s ease-in-out infinite}
+@media(max-width:640px){
+  input,select,textarea{font-size:16px!important}
+  main {padding-bottom:5rem}
+  table{min-width:640px}
+  header h1{font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

@@ -1,23 +1,15 @@
 "use client";
+import { Modal } from "@/components/modal";
+import { AttachmentPicker } from "@/components/attachment-picker";
 
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  CheckCircle2,
-  ExternalLink,
-  FileText,
-  Trash2,
-  Upload,
-} from "lucide-react";
+import { CheckCircle2, ExternalLink, FileText, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PortalShell } from "@/components/portal-shell";
 import { apiFetch, ApiError } from "@/lib/api";
-import {
-  getSignedDownloadUrl,
-  uploadFileToR2,
-  type UploadedFileMeta,
-} from "@/lib/upload";
+import { getSignedDownloadUrl, type UploadedFileMeta } from "@/lib/upload";
 import { formatDateTime } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -74,8 +66,7 @@ export default function StudentAssignmentDetailPage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ["student", "assignment", params.id],
-    queryFn: () =>
-      apiFetch<AssignmentDetailResponse>(`/student/assignments/${params.id}`),
+    queryFn: () => apiFetch<AssignmentDetailResponse>(`/student/assignments/${params.id}`),
   });
 
   const submitMutation = useMutation({
@@ -107,37 +98,15 @@ export default function StudentAssignmentDetailPage() {
     },
   });
 
-  const handleOpenFile = async (objectKey: string) => {
+  const [preview, show] = useState<(FileMeta & { url: string }) | null>(null);
+  const handleOpenFile = async (file: FileMeta) => {
     try {
-      const url = await getSignedDownloadUrl(objectKey);
-      window.open(url, "_blank", "noopener,noreferrer");
+      const url = await getSignedDownloadUrl(file.objectKey);
+      show({ ...file, url });
     } catch (err) {
       toast.error(
-        err instanceof ApiError
-          ? err.message
-          : "Unable to open file (check R2 configuration)"
+        err instanceof ApiError ? err.message : "Unable to open file (check R2 configuration)",
       );
-    }
-  };
-
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const chosen = Array.from(e.target.files ?? []);
-    if (!chosen.length) return;
-    setUploading(true);
-    try {
-      for (const file of chosen) {
-        const meta = await uploadFileToR2(file, "SUBMISSION_FILE");
-        const localPreview = file.type.startsWith("image/")
-          ? URL.createObjectURL(file)
-          : undefined;
-        setStagedFiles((prev) => [...prev, { ...meta, localPreview }]);
-      }
-      toast.success("File(s) uploaded and ready to submit");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Upload failed");
-    } finally {
-      setUploading(false);
-      e.target.value = "";
     }
   };
 
@@ -162,8 +131,7 @@ export default function StudentAssignmentDetailPage() {
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Badge variant="info">
-                {assignment.subject.name} • {assignment.class.name} -{" "}
-                {assignment.section.name}
+                {assignment.subject.name} • {assignment.class.name} - {assignment.section.name}
               </Badge>
               <span className="text-xs font-semibold text-slate-600">
                 Max Marks: {assignment.maxMarks}
@@ -171,8 +139,8 @@ export default function StudentAssignmentDetailPage() {
             </div>
             <CardTitle className="pt-1 text-xl">{assignment.title}</CardTitle>
             <p className="text-xs text-slate-500">
-              Teacher: {assignment.teacher.firstName} {assignment.teacher.lastName} •
-              Deadline: {formatDateTime(assignment.dueDate)}
+              Teacher: {assignment.teacher.firstName} {assignment.teacher.lastName} • Deadline:{" "}
+              {formatDateTime(assignment.dueDate)}
             </p>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -188,11 +156,12 @@ export default function StudentAssignmentDetailPage() {
                 <div className="flex flex-wrap gap-2">
                   {assignment.files.map((f) => (
                     <button
+                      type="button"
                       key={f.id}
-                      onClick={() => handleOpenFile(f.objectKey)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#1e4356] hover:bg-slate-50 cursor-pointer"
+                      onClick={() => handleOpenFile(f)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#142B4A] hover:bg-slate-50 cursor-pointer"
                     >
-                      <FileText className="h-4 w-4 text-[#f7160e]" />
+                      <FileText className="h-4 w-4 text-[#059669]" />
                       <span>{f.fileName}</span>
                       <ExternalLink className="h-3 w-3" />
                     </button>
@@ -226,7 +195,7 @@ export default function StudentAssignmentDetailPage() {
                 </Badge>
               </div>
               <p className="text-xs text-slate-500">
-                Submitted at: {formatDateTime(submission.submittedAt)}
+                Submission received · {formatDateTime(submission.submittedAt)}
               </p>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -243,9 +212,7 @@ export default function StudentAssignmentDetailPage() {
                     )}
                   </div>
                   {submission.evaluation.feedback && (
-                    <p className="mt-2 text-sm text-slate-800">
-                      {submission.evaluation.feedback}
-                    </p>
+                    <p className="mt-2 text-sm text-slate-800">{submission.evaluation.feedback}</p>
                   )}
                 </div>
               )}
@@ -253,8 +220,9 @@ export default function StudentAssignmentDetailPage() {
               <div className="flex flex-wrap gap-2">
                 {submission.files.map((f) => (
                   <button
+                    type="button"
                     key={f.id}
-                    onClick={() => handleOpenFile(f.objectKey)}
+                    onClick={() => handleOpenFile(f)}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
                   >
                     <FileText className="h-3.5 w-3.5" />
@@ -278,25 +246,12 @@ export default function StudentAssignmentDetailPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-6 text-center">
-                <label className="flex cursor-pointer flex-col items-center gap-2">
-                  <Upload className="h-7 w-7 text-[#1e4356]" />
-                  <span className="text-sm font-semibold text-slate-800">
-                    {uploading
-                      ? "Uploading files..."
-                      : "Tap to upload handwritten photos or PDFs"}
-                  </span>
-                  <span className="text-xs text-slate-500">
-                    Supports JPEG, PNG, WebP, and PDF
-                  </span>
-                  <input
-                    type="file"
-                    multiple
-                    accept="image/jpeg,image/png,image/webp,application/pdf"
-                    className="hidden"
-                    onChange={handleFileChange}
-                    disabled={uploading}
-                  />
-                </label>
+                <AttachmentPicker
+                  count={stagedFiles.length}
+                  busy={uploading}
+                  setBusy={setUploading}
+                  add={(f) => setStagedFiles((prev) => [...prev, f])}
+                />
               </div>
 
               {stagedFiles.length > 0 && (
@@ -314,7 +269,7 @@ export default function StudentAssignmentDetailPage() {
                         />
                       ) : (
                         <div className="flex h-28 items-center justify-center rounded bg-slate-100">
-                          <FileText className="h-8 w-8 text-[#f7160e]" />
+                          <FileText className="h-8 w-8 text-[#059669]" />
                         </div>
                       )}
                       <p className="mt-1 truncate text-xs font-medium text-slate-700">
@@ -322,11 +277,7 @@ export default function StudentAssignmentDetailPage() {
                       </p>
                       <button
                         type="button"
-                        onClick={() =>
-                          setStagedFiles((prev) =>
-                            prev.filter((_, i) => i !== idx)
-                          )
-                        }
+                        onClick={() => setStagedFiles((prev) => prev.filter((_, i) => i !== idx))}
                         className="absolute right-2 top-2 rounded-full bg-white/90 p-1 text-red-600 shadow hover:bg-white"
                         aria-label="Remove file"
                       >
@@ -338,10 +289,14 @@ export default function StudentAssignmentDetailPage() {
               )}
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label
+                  htmlFor="field-0"
+                  className="mb-1 block text-xs font-semibold text-slate-700"
+                >
                   Notes for Teacher (Optional)
                 </label>
                 <textarea
+                  id="field-0"
                   rows={2}
                   className="w-full rounded-lg border border-slate-200 p-3 text-sm"
                   placeholder="Any message for your teacher..."
@@ -355,7 +310,10 @@ export default function StudentAssignmentDetailPage() {
                 size="lg"
                 className="w-full"
                 disabled={!stagedFiles.length || uploading || submitMutation.isPending}
-                onClick={() => submitMutation.mutate()}
+                onClick={() => {
+                  if (confirm("Submit these files? Changes will need your teacher’s approval."))
+                    submitMutation.mutate();
+                }}
               >
                 {submitMutation.isPending ? "Submitting..." : "Submit Assignment"}
               </Button>
@@ -363,6 +321,34 @@ export default function StudentAssignmentDetailPage() {
           </Card>
         )}
       </div>
+      {preview && (
+        <Modal title={preview.fileName} close={() => show(null)}>
+          <section className="w-full max-w-4xl rounded-xl bg-white p-4">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <a
+                className="truncate text-sm underline"
+                href={preview.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open {preview.fileName}
+              </a>
+              <Button variant="outline" onClick={() => show(null)}>
+                Close
+              </Button>
+            </div>
+            {preview.mimeType === "application/pdf" ? (
+              <iframe title={preview.fileName} src={preview.url} className="h-[70vh] w-full" />
+            ) : (
+              <img
+                alt={preview.fileName}
+                src={preview.url}
+                className="mx-auto max-h-[76vh] object-contain"
+              />
+            )}
+          </section>
+        </Modal>
+      )}
     </PortalShell>
   );
 }

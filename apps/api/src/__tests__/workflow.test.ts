@@ -1,8 +1,13 @@
-import { describe, expect, it, beforeAll, afterAll } from "vitest";
+import { vi, describe, expect, it, beforeAll, afterAll } from "vitest";
 import request from "supertest";
 import { createApp } from "../app";
 import { prisma } from "../lib/prisma";
 import { validateMagicBytes } from "../services/storage.service";
+
+vi.mock("../services/storage.service", async importOriginal => ({
+  ...await importOriginal<typeof import("../services/storage.service")>(),
+  verifyAttachments: vi.fn()
+}));
 
 const app = createApp();
 
@@ -45,6 +50,8 @@ describe("Phases 2-5: Academic Workflow, Submissions, Grading, Notifications & F
       await prisma.assignment.delete({ where: { id: assignmentId } }).catch(() => {});
     }
     if (sectionId) {
+      await prisma.teacherAssignment.deleteMany({where:{sectionId}});
+      await prisma.studentEnrollment.deleteMany({where:{sectionId}});
       await prisma.section.delete({ where: { id: sectionId } }).catch(() => {});
     }
     if (classId) {

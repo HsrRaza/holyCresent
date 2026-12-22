@@ -47,7 +47,7 @@ export function NotificationsView({ allowedRole }: { allowedRole: RoleName }) {
       <div className="mx-auto max-w-3xl space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Bell className="h-5 w-5 text-[#1e4356]" />
+            <Bell className="h-5 w-5 text-[#142B4A]" />
             <span className="text-sm font-semibold text-slate-700">
               {data?.unreadCount ?? 0} unread
             </span>
@@ -74,7 +74,7 @@ export function NotificationsView({ allowedRole }: { allowedRole: RoleName }) {
               </p>
             ) : (
               data.items.map((n) => (
-                <div
+                <button type="button" style={{textAlign:"left",width:"100%"}}
                   key={n.id}
                   onClick={() => !n.isRead && markRead.mutate(n.id)}
                   className={`flex cursor-pointer items-start justify-between gap-4 p-4 transition-colors hover:bg-slate-50 ${
@@ -93,7 +93,7 @@ export function NotificationsView({ allowedRole }: { allowedRole: RoleName }) {
                       {formatDateTime(n.createdAt)}
                     </p>
                   </div>
-                </div>
+                </button>
               ))
             )}
           </CardContent>

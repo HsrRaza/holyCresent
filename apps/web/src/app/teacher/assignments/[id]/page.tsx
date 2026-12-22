@@ -1,4 +1,5 @@
 "use client";
+import { Modal } from "@/components/modal";
 
 import { useState } from "react";
 import { useParams } from "next/navigation";
@@ -82,37 +83,44 @@ export default function TeacherAssignmentSubmissionsPage() {
   const [selectedRow, setSelectedRow] = useState<SubmissionRow | null>(null);
   const [activeFileUrl, setActiveFileUrl] = useState<string | null>(null);
   const [activeFileMime, setActiveFileMime] = useState<string>("");
+  const [rotation, rotate] = useState(0);
+  const [search, setSearch] = useState("");
+  const [advance, setAdvance] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [marks, setMarks] = useState("");
   const [feedback, setFeedback] = useState("");
 
   const { data, isLoading } = useQuery({
     queryKey: ["teacher", "assignment-submissions", params.id],
-    queryFn: () =>
-      apiFetch<SubmissionsResponse>(
-        `/teacher/assignments/${params.id}/submissions`
-      ),
+    queryFn: () => apiFetch<SubmissionsResponse>(`/teacher/assignments/${params.id}/submissions`),
   });
 
   const evaluateMutation = useMutation({
     mutationFn: (resubmissionRequested: boolean) =>
-      apiFetch(
-        `/teacher/submissions/${selectedRow!.submission!.id}/evaluate`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            marksObtained: resubmissionRequested || marks === "" ? null : Number(marks),
-            feedback: feedback || null,
-            resubmissionRequested,
-          }),
-        }
-      ),
+      apiFetch(`/teacher/submissions/${selectedRow!.submission!.id}/evaluate`, {
+        method: "POST",
+        body: JSON.stringify({
+          marksObtained: resubmissionRequested || marks === "" ? null : Number(marks),
+          feedback: feedback || null,
+          resubmissionRequested,
+        }),
+      }),
     onSuccess: () => {
       toast.success("Evaluation saved");
       queryClient.invalidateQueries({
         queryKey: ["teacher", "assignment-submissions", params.id],
       });
-      setSelectedRow(null);
+      const next =
+        advance &&
+        data?.rows.find(
+          (row) =>
+            row.submission &&
+            row.submission.id !== selectedRow?.submission?.id &&
+            ["SUBMITTED", "LATE", "UNDER_REVIEW"].includes(row.submission.status),
+        );
+      setAdvance(false);
+      if (next) void openSubmission(next);
+      else setSelectedRow(null);
     },
     onError: (err) => {
       toast.error(err instanceof ApiError ? err.message : "Failed to save evaluation");
@@ -125,9 +133,10 @@ export default function TeacherAssignmentSubmissionsPage() {
       row.submission?.evaluation?.marksObtained !== null &&
         row.submission?.evaluation?.marksObtained !== undefined
         ? String(row.submission.evaluation.marksObtained)
-        : ""
+        : "",
     );
     setFeedback(row.submission?.evaluation?.feedback ?? "");
+    rotate(0);
     setZoom(1);
     setActiveFileUrl(null);
 
@@ -148,6 +157,7 @@ export default function TeacherAssignmentSubmissionsPage() {
       const url = await getSignedDownloadUrl(f.objectKey);
       setActiveFileUrl(url);
       setActiveFileMime(f.mimeType);
+      rotate(0);
       setZoom(1);
     } catch {
       toast.error("Unable to generate signed download URL");
@@ -155,30 +165,28 @@ export default function TeacherAssignmentSubmissionsPage() {
   };
 
   return (
-    <PortalShell
-      allowedRole="TEACHER"
-      title={data?.assignment.title ?? "Assignment Submissions"}
-    >
+    <PortalShell allowedRole="TEACHER" title={data?.assignment.title ?? "Assignment Submissions"}>
       {isLoading || !data ? (
         <p className="text-sm text-slate-500">Loading submissions...</p>
       ) : (
         <div className="space-y-6">
+          <input
+            aria-label="Search students"
+            placeholder="Find a student or admission number"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full rounded-lg border border-slate-200 bg-white p-3 text-sm"
+          />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card>
               <CardContent className="p-4">
-                <p className="text-xs font-semibold uppercase text-slate-500">
-                  Total Students
-                </p>
-                <p className="mt-1 text-2xl font-bold text-slate-900">
-                  {data.stats.totalStudents}
-                </p>
+                <p className="text-xs font-semibold uppercase text-slate-500">Total Students</p>
+                <p className="mt-1 text-2xl font-bold text-slate-900">{data.stats.totalStudents}</p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="p-4">
-                <p className="text-xs font-semibold uppercase text-slate-500">
-                  Submitted
-                </p>
+                <p className="text-xs font-semibold uppercase text-slate-500">Submitted</p>
                 <p className="mt-1 text-2xl font-bold text-emerald-700">
                   {data.stats.submittedCount}{" "}
                   <span className="text-sm font-medium text-slate-500">
@@ -189,22 +197,14 @@ export default function TeacherAssignmentSubmissionsPage() {
             </Card>
             <Card>
               <CardContent className="p-4">
-                <p className="text-xs font-semibold uppercase text-slate-500">
-                  Pending
-                </p>
-                <p className="mt-1 text-2xl font-bold text-amber-600">
-                  {data.stats.pendingCount}
-                </p>
+                <p className="text-xs font-semibold uppercase text-slate-500">Pending</p>
+                <p className="mt-1 text-2xl font-bold text-amber-600">{data.stats.pendingCount}</p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="p-4">
-                <p className="text-xs font-semibold uppercase text-slate-500">
-                  Late Submissions
-                </p>
-                <p className="mt-1 text-2xl font-bold text-red-600">
-                  {data.stats.lateCount}
-                </p>
+                <p className="text-xs font-semibold uppercase text-slate-500">Late Submissions</p>
+                <p className="mt-1 text-2xl font-bold text-red-600">{data.stats.lateCount}</p>
               </CardContent>
             </Card>
           </div>
@@ -224,59 +224,71 @@ export default function TeacherAssignmentSubmissionsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {data.rows.map((row) => {
-                      const sub = row.submission;
-                      return (
-                        <tr key={row.student.id}>
-                          <td className="px-4 py-3 font-medium text-slate-900">
-                            {row.student.firstName} {row.student.lastName}
-                          </td>
-                          <td className="px-4 py-3 font-mono text-xs text-slate-600">
-                            {row.student.admissionNumber}
-                          </td>
-                          <td className="px-4 py-3 text-slate-600">
-                            {formatDateTime(sub?.submittedAt)}
-                          </td>
-                          <td className="px-4 py-3">
-                            {!sub ? (
-                              <Badge variant="warning">PENDING</Badge>
-                            ) : (
-                              <Badge
-                                variant={
-                                  sub.status === "EVALUATED"
-                                    ? "success"
-                                    : sub.status === "LATE" ||
-                                        sub.status === "RESUBMISSION_REQUESTED"
-                                      ? "danger"
-                                      : "info"
-                                }
-                              >
-                                {sub.status.replace(/_/g, " ")}
-                              </Badge>
-                            )}
-                          </td>
-                          <td className="px-4 py-3 font-semibold text-slate-800">
-                            {sub?.evaluation?.marksObtained !== null &&
-                            sub?.evaluation?.marksObtained !== undefined
-                              ? `${sub.evaluation.marksObtained} / ${data.assignment.maxMarks}`
-                              : "—"}
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            {sub ? (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => openSubmission(row)}
-                              >
-                                Review & Grade
-                              </Button>
-                            ) : (
-                              <span className="text-xs text-slate-400">Not submitted</span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
+                    {data.rows
+                      .filter((row) =>
+                        (
+                          row.student.firstName +
+                          " " +
+                          row.student.lastName +
+                          " " +
+                          row.student.admissionNumber
+                        )
+                          .toLowerCase()
+                          .includes(search.toLowerCase()),
+                      )
+                      .map((row) => {
+                        const sub = row.submission;
+                        return (
+                          <tr key={row.student.id}>
+                            <td className="px-4 py-3 font-medium text-slate-900">
+                              {row.student.firstName} {row.student.lastName}
+                            </td>
+                            <td className="px-4 py-3 font-mono text-xs text-slate-600">
+                              {row.student.admissionNumber}
+                            </td>
+                            <td className="px-4 py-3 text-slate-600">
+                              {formatDateTime(sub?.submittedAt)}
+                            </td>
+                            <td className="px-4 py-3">
+                              {!sub ? (
+                                <Badge variant="warning">PENDING</Badge>
+                              ) : (
+                                <Badge
+                                  variant={
+                                    sub.status === "EVALUATED"
+                                      ? "success"
+                                      : sub.status === "LATE" ||
+                                          sub.status === "RESUBMISSION_REQUESTED"
+                                        ? "danger"
+                                        : "info"
+                                  }
+                                >
+                                  {sub.status.replace(/_/g, " ")}
+                                </Badge>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 font-semibold text-slate-800">
+                              {sub?.evaluation?.marksObtained !== null &&
+                              sub?.evaluation?.marksObtained !== undefined
+                                ? `${sub.evaluation.marksObtained} / ${data.assignment.maxMarks}`
+                                : "—"}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              {sub ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => openSubmission(row)}
+                                >
+                                  Review & Grade
+                                </Button>
+                              ) : (
+                                <span className="text-xs text-slate-400">Not submitted</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
                   </tbody>
                 </table>
               </div>
@@ -286,7 +298,7 @@ export default function TeacherAssignmentSubmissionsPage() {
       )}
 
       {selectedRow && selectedRow.submission && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+        <Modal title="Evaluate submission" close={() => setSelectedRow(null)}>
           <div className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <div>
@@ -295,11 +307,12 @@ export default function TeacherAssignmentSubmissionsPage() {
                   {selectedRow.student.admissionNumber})
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Submitted {formatDateTime(selectedRow.submission.submittedAt)} •
-                  Attempt #{selectedRow.submission.attemptNumber}
+                  Submitted {formatDateTime(selectedRow.submission.submittedAt)} • Attempt #
+                  {selectedRow.submission.attemptNumber}
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setSelectedRow(null)}
                 className="rounded-md p-1 text-slate-400 hover:bg-slate-100"
               >
@@ -314,6 +327,7 @@ export default function TeacherAssignmentSubmissionsPage() {
                   <div className="flex flex-wrap gap-1.5">
                     {selectedRow.submission.files.map((f, idx) => (
                       <button
+                        type="button"
                         key={f.id}
                         onClick={() => loadFile(f)}
                         className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
@@ -322,7 +336,7 @@ export default function TeacherAssignmentSubmissionsPage() {
                       </button>
                     ))}
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1">
                     <Button
                       size="icon"
                       variant="outline"
@@ -337,6 +351,16 @@ export default function TeacherAssignmentSubmissionsPage() {
                     >
                       <ZoomIn className="h-4 w-4" />
                     </Button>
+                    <Button variant="outline" size="sm" onClick={() => rotate((r) => r + 90)}>
+                      Rotate
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => document.getElementById("answers")?.requestFullscreen?.()}
+                    >
+                      Full screen
+                    </Button>
                     {activeFileUrl && (
                       <a
                         href={activeFileUrl}
@@ -350,7 +374,10 @@ export default function TeacherAssignmentSubmissionsPage() {
                   </div>
                 </div>
 
-                <div className="flex min-h-[380px] flex-1 items-center justify-center overflow-auto rounded-lg bg-white p-2">
+                <div
+                  id="answers"
+                  className="flex min-h-[380px] flex-1 items-center justify-center overflow-auto rounded-lg bg-white p-2"
+                >
                   {!activeFileUrl ? (
                     <div className="text-center text-sm text-slate-500">
                       <FileText className="mx-auto mb-2 h-8 w-8 text-slate-300" />
@@ -358,15 +385,13 @@ export default function TeacherAssignmentSubmissionsPage() {
                     </div>
                   ) : activeFileMime === "application/pdf" ? (
                     <div className="flex flex-col items-center gap-3 p-6 text-center">
-                      <FileText className="h-12 w-12 text-[#f7160e]" />
-                      <p className="text-sm font-medium text-slate-700">
-                        PDF Document Ready
-                      </p>
+                      <FileText className="h-12 w-12 text-[#059669]" />
+                      <p className="text-sm font-medium text-slate-700">PDF Document Ready</p>
                       <a
                         href={activeFileUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#1e4356] px-4 py-2 text-xs font-semibold text-white"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#142B4A] px-4 py-2 text-xs font-semibold text-white"
                       >
                         <ExternalLink className="h-3.5 w-3.5" /> View / Download PDF
                       </a>
@@ -375,7 +400,10 @@ export default function TeacherAssignmentSubmissionsPage() {
                     <img
                       src={activeFileUrl}
                       alt="Student submission"
-                      style={{ transform: `scale(${zoom})`, transformOrigin: "center" }}
+                      style={{
+                        transform: `scale(${zoom}) rotate(${rotation}deg)`,
+                        transformOrigin: "center",
+                      }}
                       className="max-h-[460px] object-contain transition-transform"
                     />
                   )}
@@ -392,10 +420,14 @@ export default function TeacherAssignmentSubmissionsPage() {
                 )}
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="field-0"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
                     Marks (Max: {data?.assignment.maxMarks})
                   </label>
                   <Input
+                    id="field-0"
                     type="number"
                     min={0}
                     max={data?.assignment.maxMarks}
@@ -405,12 +437,16 @@ export default function TeacherAssignmentSubmissionsPage() {
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="field-1"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
                     Teacher Feedback
                   </label>
                   <textarea
+                    id="field-1"
                     rows={5}
-                    className="w-full rounded-lg border border-slate-200 p-3 text-sm focus:border-[#1e4356] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-200 p-3 text-sm focus:border-[#142B4A] focus:outline-none"
                     placeholder="Provide constructive feedback for the student..."
                     value={feedback}
                     onChange={(e) => setFeedback(e.target.value)}
@@ -418,6 +454,14 @@ export default function TeacherAssignmentSubmissionsPage() {
                 </div>
 
                 <div className="space-y-2 pt-2">
+                  <label className="text-sm">
+                    <input
+                      type="checkbox"
+                      checked={advance}
+                      onChange={(e) => setAdvance(e.target.checked)}
+                    />{" "}
+                    Open next ungraded submission after saving
+                  </label>
                   <Button
                     className="w-full"
                     variant="primary"
@@ -438,7 +482,7 @@ export default function TeacherAssignmentSubmissionsPage() {
               </div>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </PortalShell>
   );

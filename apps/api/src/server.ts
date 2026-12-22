@@ -4,7 +4,7 @@ import { prisma } from "./lib/prisma";
 
 const app = createApp();
 
-const server = app.listen(env.PORT, () => {
+const server = app.listen(env.PORT, process.env.HOST_BIND || "0.0.0.0", () => {
   console.log(`HCES API server listening on http://localhost:${env.PORT}`);
 });
 

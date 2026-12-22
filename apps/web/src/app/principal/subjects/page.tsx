@@ -73,23 +73,20 @@ export default function PrincipalSubjectsPage() {
   const { data: classesData } = useQuery({
     queryKey: ["principal", "classes", currentYearId],
     queryFn: () =>
-      apiFetch<{ items: ClassItem[] }>(
-        `/principal/classes?academicYearId=${currentYearId}`
-      ),
+      apiFetch<{ items: ClassItem[] }>(`/principal/classes?academicYearId=${currentYearId}`),
     enabled: Boolean(currentYearId),
   });
 
   const { data: teachersData } = useQuery({
     queryKey: ["principal", "teachers", "all-options"],
-    queryFn: () =>
-      apiFetch<{ items: TeacherOption[] }>("/principal/teachers?pageSize=100"),
+    queryFn: () => apiFetch<{ items: TeacherOption[] }>("/principal/teachers?pageSize=100"),
   });
 
   const { data: allocationsData } = useQuery({
     queryKey: ["principal", "teacher-assignments", currentYearId],
     queryFn: () =>
       apiFetch<{ items: TeacherAllocation[] }>(
-        `/principal/teacher-assignments?academicYearId=${currentYearId}`
+        `/principal/teacher-assignments?academicYearId=${currentYearId}`,
       ),
     enabled: Boolean(currentYearId),
   });
@@ -150,7 +147,7 @@ export default function PrincipalSubjectsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-[#1e4356]" />
+              <BookOpen className="h-4 w-4 text-[#142B4A]" />
               Create Subject
             </CardTitle>
           </CardHeader>
@@ -244,11 +241,7 @@ export default function PrincipalSubjectsPage() {
               variant="primary"
               onClick={() => assignTeacher.mutate()}
               disabled={
-                !teacherId ||
-                !subjectId ||
-                !classId ||
-                !sectionId ||
-                assignTeacher.isPending
+                !teacherId || !subjectId || !classId || !sectionId || assignTeacher.isPending
               }
             >
               Assign Teacher
@@ -284,9 +277,7 @@ export default function PrincipalSubjectsPage() {
                       <tr key={a.id}>
                         <td className="px-4 py-3 font-medium text-slate-900">
                           {a.teacher.firstName} {a.teacher.lastName}{" "}
-                          <span className="text-xs text-slate-400">
-                            ({a.teacher.employeeCode})
-                          </span>
+                          <span className="text-xs text-slate-400">({a.teacher.employeeCode})</span>
                         </td>
                         <td className="px-4 py-3">
                           <Badge variant="info">
@@ -296,9 +287,7 @@ export default function PrincipalSubjectsPage() {
                         <td className="px-4 py-3 text-slate-700">
                           {a.class.name} - Section {a.section.name}
                         </td>
-                        <td className="px-4 py-3 text-slate-600">
-                          {a.academicYear.name}
-                        </td>
+                        <td className="px-4 py-3 text-slate-600">{a.academicYear.name}</td>
                         <td className="px-4 py-3 text-right">
                           <Button
                             variant="ghost"

@@ -1,4 +1,5 @@
 "use client";
+import { Modal } from "@/components/modal";
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -6,11 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Search, UserCheck, UserX, X } from "lucide-react";
 import { toast } from "sonner";
-import {
-  createStudentSchema,
-  type CreateStudentInput,
-  type PaginatedResponse,
-} from "@hces/shared";
+import { createStudentSchema, type CreateStudentInput, type PaginatedResponse } from "@hces/shared";
 import { PortalShell } from "@/components/portal-shell";
 import { apiFetch, ApiError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -41,14 +38,40 @@ export default function PrincipalStudentsPage() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [section, setSection] = useState("");
+  const [edit, setEdit] = useState<StudentItem | null>(null);
+  const groups = useQuery({
+    queryKey: ["student-groups"],
+    queryFn: () =>
+      apiFetch<{
+        items: {
+          name: string;
+          academicYear: { name: string };
+          sections: { id: string; name: string }[];
+        }[];
+      }>("/principal/classes"),
+  });
+  const save = useMutation({
+    mutationFn: (form: FormData) =>
+      apiFetch("/principal/students/" + edit!.id, {
+        method: "PATCH",
+        body: JSON.stringify(Object.fromEntries(form)),
+      }),
+    onSuccess: () => {
+      setEdit(null);
+      queryClient.invalidateQueries({ queryKey: ["principal", "students"] });
+      toast.success("Profile updated");
+    },
+    onError: (e) => toast.error(e.message),
+  });
   const [page, setPage] = useState(1);
   const [showCreate, setShowCreate] = useState(false);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["principal", "students", { search, statusFilter, page }],
+    queryKey: ["principal", "students", { search, statusFilter, page, section }],
     queryFn: () =>
       apiFetch<PaginatedResponse<StudentItem>>(
-        `/principal/students?search=${encodeURIComponent(search)}&status=${statusFilter}&page=${page}&pageSize=15`
+        `/principal/students?search=${encodeURIComponent(search)}&status=${statusFilter}&page=${page}&pageSize=15&sectionId=${section}`,
       ),
   });
 
@@ -111,6 +134,24 @@ export default function PrincipalStudentsPage() {
               />
             </div>
             <select
+              className="rounded-lg border border-slate-200 bg-white p-2 text-sm"
+              aria-label="Class and section"
+              value={section}
+              onChange={(e) => {
+                setSection(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">All classes</option>
+              {groups.data?.items.flatMap((c) =>
+                c.sections.map((g) => (
+                  <option value={g.id} key={g.id}>
+                    {c.name} {g.name} · {c.academicYear.name}
+                  </option>
+                )),
+              )}
+            </select>
+            <select
               value={statusFilter}
               onChange={(e) => {
                 setStatusFilter(e.target.value);
@@ -167,11 +208,15 @@ export default function PrincipalStudentsPage() {
                             {student.admissionNumber}
                           </td>
                           <td className="px-4 py-3 font-medium text-slate-900">
-                            {student.firstName} {student.lastName}
+                            <button
+                              type="button"
+                              className="text-emerald-800 underline"
+                              onClick={() => setEdit(student)}
+                            >
+                              {student.firstName} {student.lastName}
+                            </button>
                           </td>
-                          <td className="px-4 py-3 text-slate-600">
-                            {student.user.email}
-                          </td>
+                          <td className="px-4 py-3 text-slate-600">{student.user.email}</td>
                           <td className="px-4 py-3 text-slate-600">
                             {activeEnroll
                               ? `${activeEnroll.class.name} - ${activeEnroll.section.name}`
@@ -190,6 +235,7 @@ export default function PrincipalStudentsPage() {
                               variant="outline"
                               size="sm"
                               onClick={() =>
+                                confirm("Change access for " + student.firstName + "?") &&
                                 toggleActiveMutation.mutate({
                                   id: student.id,
                                   isActive: !student.user.isActive,
@@ -245,11 +291,12 @@ export default function PrincipalStudentsPage() {
       </div>
 
       {showCreate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <Modal title="Create student" close={() => setShowCreate(false)}>
           <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-lg font-bold text-slate-900">Add New Student</h3>
               <button
+                type="button"
                 onClick={() => setShowCreate(false)}
                 className="rounded-md p-1 text-slate-400 hover:bg-slate-100"
               >
@@ -263,19 +310,25 @@ export default function PrincipalStudentsPage() {
             >
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="field-0"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
                     First Name *
                   </label>
-                  <Input {...register("firstName")} />
+                  <Input id="field-0" {...register("firstName")} />
                   {errors.firstName && (
                     <p className="mt-1 text-xs text-red-600">{errors.firstName.message}</p>
                   )}
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="field-1"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
                     Last Name *
                   </label>
-                  <Input {...register("lastName")} />
+                  <Input id="field-1" {...register("lastName")} />
                   {errors.lastName && (
                     <p className="mt-1 text-xs text-red-600">{errors.lastName.message}</p>
                   )}
@@ -284,21 +337,29 @@ export default function PrincipalStudentsPage() {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="field-2"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
                     Admission Number *
                   </label>
-                  <Input placeholder="HCES-2026-001" {...register("admissionNumber")} />
+                  <Input
+                    id="field-2"
+                    placeholder="HCES-2026-001"
+                    {...register("admissionNumber")}
+                  />
                   {errors.admissionNumber && (
-                    <p className="mt-1 text-xs text-red-600">
-                      {errors.admissionNumber.message}
-                    </p>
+                    <p className="mt-1 text-xs text-red-600">{errors.admissionNumber.message}</p>
                   )}
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="field-3"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
                     Email *
                   </label>
-                  <Input type="email" {...register("email")} />
+                  <Input id="field-3" type="email" {...register("email")} />
                   {errors.email && (
                     <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>
                   )}
@@ -306,10 +367,13 @@ export default function PrincipalStudentsPage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label
+                  htmlFor="field-4"
+                  className="mb-1 block text-xs font-semibold text-slate-700"
+                >
                   Initial Password (min 8 chars) *
                 </label>
-                <Input type="password" {...register("password")} />
+                <Input id="field-4" type="password" {...register("password")} />
                 {errors.password && (
                   <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>
                 )}
@@ -317,25 +381,27 @@ export default function PrincipalStudentsPage() {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="field-5"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
                     Guardian Name
                   </label>
-                  <Input {...register("guardianName")} />
+                  <Input id="field-5" {...register("guardianName")} />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="field-6"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
                     Guardian Phone
                   </label>
-                  <Input {...register("guardianPhone")} />
+                  <Input id="field-6" {...register("guardianPhone")} />
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowCreate(false)}
-                >
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
+                <Button type="button" variant="outline" onClick={() => setShowCreate(false)}>
                   Cancel
                 </Button>
                 <Button type="submit" variant="primary" disabled={isSubmitting}>
@@ -344,7 +410,38 @@ export default function PrincipalStudentsPage() {
               </div>
             </form>
           </div>
-        </div>
+        </Modal>
+      )}
+      {edit && (
+        <dialog
+          aria-label="Edit student"
+          className="m-auto w-96 max-w-full rounded-xl p-6 backdrop:bg-black/40"
+          ref={(el) => {
+            if (el && !el.open) el.showModal();
+          }}
+          onClose={() => setEdit(null)}
+        >
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              save.mutate(new FormData(e.currentTarget));
+            }}
+          >
+            <h2 className="font-bold">Student profile · {edit.admissionNumber}</h2>
+            <p>{edit.user.email}</p>
+            {(["firstName", "lastName", "guardianName", "guardianPhone"] as const).map((key, i) => (
+              <label htmlFor={key} className="block text-sm" key={key}>
+                {["First name", "Last name", "Guardian", "Guardian phone"][i]}
+                <Input id={key} name={key} required={i < 2} defaultValue={edit[key] ?? ""} />
+              </label>
+            ))}
+            <Button disabled={save.isPending}>Save changes</Button>{" "}
+            <Button type="button" variant="outline" onClick={() => setEdit(null)}>
+              Cancel
+            </Button>
+          </form>
+        </dialog>
       )}
     </PortalShell>
   );

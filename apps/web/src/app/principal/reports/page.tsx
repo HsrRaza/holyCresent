@@ -1,4 +1,5 @@
 "use client";
+import { Completion } from "@/components/completion";
 
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
@@ -38,21 +39,22 @@ export default function PrincipalReportsPage() {
   return (
     <PortalShell allowedRole="PRINCIPAL" title="Academic Reports">
       <div className="space-y-6">
+        <Completion report />
         <div className="flex justify-end">
           <a
             href={`${API_BASE_URL}/principal/reports/export`}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#1e4356] px-4 text-sm font-semibold text-white hover:bg-[#163342]"
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#142B4A] px-4 text-sm font-semibold text-white hover:bg-[#0e2038]"
           >
             <Download className="h-4 w-4" /> Export Assignments CSV
           </a>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>Teacher Activity & Workload</CardTitle>
             </CardHeader>
-            <CardContent className="p-0">
+            <CardContent className="overflow-x-auto p-0">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600">
                   <tr>
@@ -90,7 +92,7 @@ export default function PrincipalReportsPage() {
             <CardHeader>
               <CardTitle>Class Enrollment & Assignments</CardTitle>
             </CardHeader>
-            <CardContent className="p-0">
+            <CardContent className="overflow-x-auto p-0">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600">
                   <tr>
@@ -109,9 +111,7 @@ export default function PrincipalReportsPage() {
                   ) : (
                     data?.classStats.map((c) => (
                       <tr key={c.id}>
-                        <td className="px-4 py-3 font-medium text-slate-900">
-                          {c.name}
-                        </td>
+                        <td className="px-4 py-3 font-medium text-slate-900">{c.name}</td>
                         <td className="px-4 py-3">{c._count.enrollments}</td>
                         <td className="px-4 py-3">{c._count.assignments}</td>
                       </tr>

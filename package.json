@@ -4,10 +4,12 @@
   "version": "1.0.0",
   "scripts": {
     "dev": "pnpm --parallel --filter @hces/api --filter @hces/web dev",
+    "demo": "bash scripts/demo.sh",
     "dev:api": "pnpm --filter @hces/api dev",
     "dev:web": "pnpm --filter @hces/web dev",
     "build": "pnpm --filter @hces/shared build && pnpm --filter @hces/api build && pnpm --filter @hces/web build",
     "test": "pnpm --filter @hces/api test",
+    "lint": "biome lint apps/web/src apps/api/src apps/api/prisma/demo.ts packages/shared/src",
     "db:migrate": "pnpm --filter @hces/api db:migrate",
     "db:seed": "pnpm --filter @hces/api db:seed",
     "typecheck": "pnpm --filter @hces/shared typecheck && pnpm --filter @hces/api typecheck && pnpm --filter @hces/web typecheck"
@@ -15,5 +17,9 @@
   "engines": {
     "node": ">=20.0.0",
     "pnpm": ">=9.0.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "s3rver": "3.7.1"
   }
 }

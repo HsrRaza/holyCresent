@@ -268,8 +268,9 @@ router.post("/enrollments", async (req, res, next) => {
 
     const section = await prisma.section.findUnique({
       where: { id: data.sectionId },
+      select:{classId:true,class:{select:{academicYearId:true}}},
     });
-    if (!section || section.classId !== data.classId) {
+    if (!section || section.classId !== data.classId || section.class.academicYearId !== data.academicYearId) {
       throw badRequest("Selected section does not belong to the selected class");
     }
 
@@ -348,8 +349,9 @@ router.post("/teacher-assignments", async (req, res, next) => {
     const data = createTeacherAssignmentSchema.parse(req.body);
     const section = await prisma.section.findUnique({
       where: { id: data.sectionId },
+      select:{classId:true,class:{select:{academicYearId:true}}},
     });
-    if (!section || section.classId !== data.classId) {
+    if (!section || section.classId !== data.classId || section.class.academicYearId !== data.academicYearId) {
       throw badRequest("Selected section does not belong to the selected class");
     }
 

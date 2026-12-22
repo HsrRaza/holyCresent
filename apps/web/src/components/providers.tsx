@@ -75,11 +75,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            refetchOnWindowFocus: false,
+            refetchOnWindowFocus: true,
+            throwOnError: (_error, query) => query.state.data === undefined,
             retry: 1,
           },
         },
-      })
+      }),
   );
 
   return (

@@ -207,7 +207,7 @@ export const createAssignmentSchema = z.object({
   type: AssignmentTypeEnum.default("WRITTEN_HOMEWORK"),
   status: AssignmentStatusEnum.default("DRAFT"),
   maxMarks: z.coerce.number().int().min(1).max(1000).default(100),
-  dueDate: z.string().min(4),
+  dueDate: z.string().datetime({offset:true}),
   files: z
     .array(
       z.object({
@@ -217,6 +217,7 @@ export const createAssignmentSchema = z.object({
         objectKey: z.string().min(1),
       })
     )
+    .max(12)
     .optional()
     .default([]),
 });
@@ -228,7 +229,7 @@ export const updateAssignmentSchema = z.object({
   type: AssignmentTypeEnum.optional(),
   status: AssignmentStatusEnum.optional(),
   maxMarks: z.coerce.number().int().min(1).max(1000).optional(),
-  dueDate: z.string().min(4).optional(),
+  dueDate: z.string().datetime({offset:true}).optional(),
 });
 export type UpdateAssignmentInput = z.infer<typeof updateAssignmentSchema>;
 
@@ -244,6 +245,7 @@ export const submitAssignmentSchema = z.object({
         pageOrder: z.number().int().min(0).default(0),
       })
     )
+    .max(12)
     .min(1, "Please upload at least one file before submitting"),
 });
 export type SubmitAssignmentInput = z.infer<typeof submitAssignmentSchema>;

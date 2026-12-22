@@ -12,10 +12,7 @@ import { AppError, badRequest } from "../lib/errors";
 
 export function isR2Configured(): boolean {
   return Boolean(
-    env.R2_ACCOUNT_ID &&
-      env.R2_ACCESS_KEY_ID &&
-      env.R2_SECRET_ACCESS_KEY &&
-      env.R2_BUCKET_NAME
+    env.R2_ACCOUNT_ID && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY && env.R2_BUCKET_NAME,
   );
 }
 
@@ -24,16 +21,16 @@ function getR2Client(): S3Client {
     throw new AppError(
       503,
       "Cloudflare R2 storage is not configured. Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, and R2_BUCKET_NAME in environment variables.",
-      "R2_NOT_CONFIGURED"
+      "R2_NOT_CONFIGURED",
     );
   }
 
-  const endpoint =
-    env.R2_ENDPOINT ||
-    `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`;
+  const endpoint = env.R2_ENDPOINT || `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`;
 
   return new S3Client({
     region: "auto",
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    forcePathStyle: true,
     endpoint,
     credentials: {
       accessKeyId: env.R2_ACCESS_KEY_ID,
@@ -46,21 +43,13 @@ export function getMaxUploadBytes(): number {
   return Math.floor(env.MAX_UPLOAD_FILE_SIZE_MB * 1024 * 1024);
 }
 
-export function validateMagicBytes(
-  header: Buffer,
-  declaredMime: string
-): boolean {
+export function validateMagicBytes(header: Buffer, declaredMime: string): boolean {
   if (header.length < 4) return false;
   switch (declaredMime) {
     case "image/jpeg":
       return header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff;
     case "image/png":
-      return (
-        header[0] === 0x89 &&
-        header[1] === 0x50 &&
-        header[2] === 0x4e &&
-        header[3] === 0x47
-      );
+      return header[0] === 0x89 && header[1] === 0x50 && header[2] === 0x4e && header[3] === 0x47;
     case "image/webp":
       return (
         header.length >= 12 &&
@@ -77,12 +66,14 @@ export function validateMagicBytes(
 export function buildUniqueObjectKey(
   purpose: "ASSIGNMENT_REF" | "SUBMISSION_FILE",
   userId: string,
-  fileName: string
+  fileName: string,
 ): string {
-  const ext = path.extname(fileName).toLowerCase().replace(/[^a-z0-9.]/g, "");
+  const ext = path
+    .extname(fileName)
+    .toLowerCase()
+    .replace(/[^a-z0-9.]/g, "");
   const safeExt = ext || ".bin";
-  const prefix =
-    purpose === "ASSIGNMENT_REF" ? "assignments" : "submissions";
+  const prefix = purpose === "ASSIGNMENT_REF" ? "assignments" : "submissions";
   const uuid = crypto.randomUUID();
   return `${prefix}/${userId}/${Date.now()}-${uuid}${safeExt}`;
 }
@@ -93,9 +84,7 @@ export async function createPresignedUploadUrl(params: {
   fileSize: number;
 }): Promise<{ uploadUrl: string; objectKey: string; expiresIn: number }> {
   if (params.fileSize > getMaxUploadBytes()) {
-    throw badRequest(
-      `File exceeds maximum allowed size of ${env.MAX_UPLOAD_FILE_SIZE_MB} MB`
-    );
+    throw badRequest(`File exceeds maximum allowed size of ${env.MAX_UPLOAD_FILE_SIZE_MB} MB`);
   }
 
   const client = getR2Client();
@@ -104,9 +93,11 @@ export async function createPresignedUploadUrl(params: {
     Key: params.objectKey,
     ContentType: params.mimeType,
     ContentLength: params.fileSize,
+    IfNoneMatch: "*",
   });
 
   const uploadUrl = await getSignedUrl(client, command, {
+    signableHeaders: new Set(["if-none-match", "content-type"]),
     expiresIn: env.SIGNED_URL_TTL_SECONDS,
   });
 
@@ -118,7 +109,7 @@ export async function createPresignedUploadUrl(params: {
 }
 
 export async function createSignedDownloadUrl(
-  objectKey: string
+  objectKey: string,
 ): Promise<{ downloadUrl: string; expiresIn: number }> {
   const client = getR2Client();
   const command = new GetObjectCommand({
@@ -143,6 +134,45 @@ export async function deleteR2Object(objectKey: string): Promise<void> {
     new DeleteObjectCommand({
       Bucket: env.R2_BUCKET_NAME,
       Key: objectKey,
-    })
+    }),
   );
+}
+
+export async function verifyAttachments(
+  files: { objectKey: string; fileSize: number; mimeType: string }[],
+  prefix: "assignments" | "submissions",
+  userId: string,
+) {
+  const seen = new Set<string>();
+  for (const { objectKey: key, fileSize, mimeType } of files) {
+    const root = prefix + "/" + userId + "/";
+    if (
+      !key.startsWith(root) ||
+      !/^\d+-[a-f0-9-]{36}\.[a-z0-9.]+$/.test(key.slice(root.length)) ||
+      seen.has(key) ||
+      fileSize > getMaxUploadBytes()
+    )
+      throw badRequest("Invalid attachment. Upload your own file again.");
+    seen.add(key);
+    const client = getR2Client();
+    const object = await client
+      .send(
+        new GetObjectCommand({
+          Bucket: env.R2_BUCKET_NAME,
+          Key: key,
+          Range: "bytes=0-15",
+        }),
+      )
+      .catch(() => {
+        throw badRequest("Cannot verify upload. Please retry.");
+      });
+    const header = await object.Body?.transformToByteArray();
+    if (
+      !header ||
+      Number(object.ContentRange?.split("/")[1]) !== fileSize ||
+      object.ContentType !== mimeType ||
+      !validateMagicBytes(Buffer.from(header), mimeType)
+    )
+      throw badRequest("File size or content does not match the upload.");
+  }
 }

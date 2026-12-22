@@ -12,20 +12,18 @@ declare global {
   }
 }
 
-export async function requireAuth(
-  req: Request,
-  _res: Response,
-  next: NextFunction
-): Promise<void> {
+export async function requireAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
   try {
     const rawToken = req.cookies?.[SESSION_COOKIE_NAME] as string | undefined;
     if (!rawToken) {
-      return next(unauthorized("Authentication required"));
+      next(unauthorized("Authentication required"));
+      return;
     }
 
     const user = await getSessionUser(rawToken);
     if (!user) {
-      return next(unauthorized("Session expired or invalid"));
+      next(unauthorized("Session expired or invalid"));
+      return;
     }
 
     req.user = user;
@@ -38,10 +36,12 @@ export async function requireAuth(
 export function requireRole(...allowedRoles: RoleName[]) {
   return (req: Request, _res: Response, next: NextFunction): void => {
     if (!req.user) {
-      return next(unauthorized("Authentication required"));
+      next(unauthorized("Authentication required"));
+      return;
     }
     if (!allowedRoles.includes(req.user.role)) {
-      return next(forbidden("Insufficient permissions for this resource"));
+      next(forbidden("Insufficient permissions for this resource"));
+      return;
     }
     next();
   };

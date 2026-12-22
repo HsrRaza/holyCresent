@@ -4,6 +4,10 @@ A production-oriented School Management & Learning Platform built for **Holy Cre
 
 ---
 
+## Local demonstration
+
+Run `pnpm demo` for an isolated rehearsal with fictional accounts. See [the demo guide](DEMO.md) for prerequisites, logins and optional hosting. [Architecture](ARCHITECTURE.md) covers the schema, HTTP routes and workflows.
+
 ## Architecture Overview
 
 - **Monorepo (`pnpm` workspaces)**:
@@ -60,7 +64,7 @@ pnpm dev
 
 1. Create a **private** R2 bucket in the Cloudflare Dashboard (e.g. `holycrescent-academic-files`).
 2. Create an R2 API Token with **Object Read & Write** permissions scoped to that bucket.
-3. Configure CORS on the R2 bucket to allow `PUT` and `GET` from your frontend origin (`http://localhost:3000` in dev, `https://your-domain.vercel.app` in prod).
+3. Configure CORS on the R2 bucket to allow `PUT` and `GET` with `Content-Type` and `If-None-Match` request headers from your frontend origin (`http://localhost:3000` in dev, `https://your-domain.vercel.app` in prod).
 4. Set these variables in `apps/api/.env`:
    ```env
    R2_ACCOUNT_ID="your_cloudflare_account_id"

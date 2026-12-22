@@ -30,6 +30,9 @@ router.get("/students", async (req, res, next) => {
     const status = typeof req.query.status === "string" ? req.query.status : "all";
 
     const where = {
+      ...(typeof req.query.sectionId === "string" && req.query.sectionId
+        ? { enrollments: { some: { status: "ACTIVE" as const, sectionId: req.query.sectionId } } }
+        : {}),
       deletedAt: null,
       user: {
         deletedAt: null,
@@ -180,9 +183,7 @@ router.patch("/students/:id", async (req, res, next) => {
       throw notFound("Student not found");
     }
 
-    const passwordHash = data.password
-      ? await hashPassword(data.password)
-      : undefined;
+    const passwordHash = data.password ? await hashPassword(data.password) : undefined;
 
     const updated = await prisma.$transaction(async (tx) => {
       const firstName = data.firstName ?? existing.firstName;
@@ -193,9 +194,7 @@ router.patch("/students/:id", async (req, res, next) => {
         data: {
           ...(data.email ? { email: data.email.toLowerCase() } : {}),
           ...(passwordHash ? { passwordHash } : {}),
-          ...(typeof data.isActive === "boolean"
-            ? { isActive: data.isActive }
-            : {}),
+          ...(typeof data.isActive === "boolean" ? { isActive: data.isActive } : {}),
           displayName: `${firstName} ${lastName}`.trim(),
         },
       });
@@ -214,12 +213,8 @@ router.patch("/students/:id", async (req, res, next) => {
             ? { dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null }
             : {}),
           ...(data.gender !== undefined ? { gender: data.gender } : {}),
-          ...(data.guardianName !== undefined
-            ? { guardianName: data.guardianName }
-            : {}),
-          ...(data.guardianPhone !== undefined
-            ? { guardianPhone: data.guardianPhone }
-            : {}),
+          ...(data.guardianName !== undefined ? { guardianName: data.guardianName } : {}),
+          ...(data.guardianPhone !== undefined ? { guardianPhone: data.guardianPhone } : {}),
           ...(data.address !== undefined ? { address: data.address } : {}),
         },
         include: {
@@ -318,6 +313,14 @@ router.get("/teachers", async (req, res, next) => {
               createdAt: true,
             },
           },
+          teacherAssignments: {
+            select: {
+              id: true,
+              class: { select: { name: true } },
+              section: { select: { name: true } },
+              subject: { select: { name: true } },
+            },
+          },
           _count: {
             select: {
               teacherAssignments: true,
@@ -412,9 +415,7 @@ router.patch("/teachers/:id", async (req, res, next) => {
       throw notFound("Teacher not found");
     }
 
-    const passwordHash = data.password
-      ? await hashPassword(data.password)
-      : undefined;
+    const passwordHash = data.password ? await hashPassword(data.password) : undefined;
 
     const updated = await prisma.$transaction(async (tx) => {
       const firstName = data.firstName ?? existing.firstName;
@@ -425,9 +426,7 @@ router.patch("/teachers/:id", async (req, res, next) => {
         data: {
           ...(data.email ? { email: data.email.toLowerCase() } : {}),
           ...(passwordHash ? { passwordHash } : {}),
-          ...(typeof data.isActive === "boolean"
-            ? { isActive: data.isActive }
-            : {}),
+          ...(typeof data.isActive === "boolean" ? { isActive: data.isActive } : {}),
           displayName: `${firstName} ${lastName}`.trim(),
         },
       });
@@ -443,12 +442,8 @@ router.patch("/teachers/:id", async (req, res, next) => {
           firstName,
           lastName,
           ...(data.phone !== undefined ? { phone: data.phone } : {}),
-          ...(data.qualification !== undefined
-            ? { qualification: data.qualification }
-            : {}),
-          ...(data.specialization !== undefined
-            ? { specialization: data.specialization }
-            : {}),
+          ...(data.qualification !== undefined ? { qualification: data.qualification } : {}),
+          ...(data.specialization !== undefined ? { specialization: data.specialization } : {}),
         },
         include: {
           user: { select: { id: true, email: true, isActive: true } },

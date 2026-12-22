@@ -83,21 +83,19 @@ export default function PrincipalAcademicsPage() {
     queryKey: ["principal", "classes", activeYearId],
     queryFn: () =>
       apiFetch<{ items: ClassItem[] }>(
-        `/principal/classes${activeYearId ? `?academicYearId=${activeYearId}` : ""}`
+        `/principal/classes${activeYearId ? `?academicYearId=${activeYearId}` : ""}`,
       ),
     enabled: Boolean(activeYearId),
   });
 
   const { data: studentsData } = useQuery({
     queryKey: ["principal", "students", "all-options"],
-    queryFn: () =>
-      apiFetch<{ items: StudentOption[] }>("/principal/students?pageSize=100"),
+    queryFn: () => apiFetch<{ items: StudentOption[] }>("/principal/students?pageSize=100"),
   });
 
   const { data: teachersData } = useQuery({
     queryKey: ["principal", "teachers", "all-options"],
-    queryFn: () =>
-      apiFetch<{ items: TeacherOption[] }>("/principal/teachers?pageSize=100"),
+    queryFn: () => apiFetch<{ items: TeacherOption[] }>("/principal/teachers?pageSize=100"),
   });
 
   const createYear = useMutation({
@@ -176,8 +174,7 @@ export default function PrincipalAcademicsPage() {
     onError: (e) => toast.error(e instanceof ApiError ? e.message : "Failed"),
   });
 
-  const enrollSections =
-    classesData?.items.find((c) => c.id === enrollClassId)?.sections ?? [];
+  const enrollSections = classesData?.items.find((c) => c.id === enrollClassId)?.sections ?? [];
 
   return (
     <PortalShell allowedRole="PRINCIPAL" title="Classes, Sections & Academic Years">
@@ -186,7 +183,7 @@ export default function PrincipalAcademicsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-[#1e4356]" />
+              <Calendar className="h-4 w-4 text-[#142B4A]" />
               Academic Years
             </CardTitle>
           </CardHeader>
@@ -194,18 +191,17 @@ export default function PrincipalAcademicsPage() {
             <div className="flex flex-wrap gap-2">
               {yearsData?.items.map((yr) => (
                 <button
+                  type="button"
                   key={yr.id}
                   onClick={() => setSelectedYearId(yr.id)}
                   className={`rounded-lg border px-3 py-2 text-sm font-semibold transition-colors cursor-pointer ${
                     activeYearId === yr.id
-                      ? "border-[#1e4356] bg-[#1e4356] text-white"
+                      ? "border-[#142B4A] bg-[#142B4A] text-white"
                       : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                   }`}
                 >
                   {yr.name}{" "}
-                  {yr.isCurrent && (
-                    <span className="ml-1 text-[11px] opacity-80">(Current)</span>
-                  )}
+                  {yr.isCurrent && <span className="ml-1 text-[11px] opacity-80">(Current)</span>}
                 </button>
               ))}
             </div>
@@ -216,16 +212,8 @@ export default function PrincipalAcademicsPage() {
                 value={yearName}
                 onChange={(e) => setYearName(e.target.value)}
               />
-              <Input
-                type="date"
-                value={yearStart}
-                onChange={(e) => setYearStart(e.target.value)}
-              />
-              <Input
-                type="date"
-                value={yearEnd}
-                onChange={(e) => setYearEnd(e.target.value)}
-              />
+              <Input type="date" value={yearStart} onChange={(e) => setYearStart(e.target.value)} />
+              <Input type="date" value={yearEnd} onChange={(e) => setYearEnd(e.target.value)} />
               <Button
                 onClick={() => createYear.mutate()}
                 disabled={!yearName || createYear.isPending}
@@ -241,7 +229,7 @@ export default function PrincipalAcademicsPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <School className="h-4 w-4 text-[#1e4356]" />
+                <School className="h-4 w-4 text-[#142B4A]" />
                 Create Class
               </CardTitle>
             </CardHeader>
@@ -316,7 +304,7 @@ export default function PrincipalAcademicsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <UserPlus className="h-4 w-4 text-[#1e4356]" />
+              <UserPlus className="h-4 w-4 text-[#142B4A]" />
               Enroll Student into Class & Section
             </CardTitle>
           </CardHeader>
@@ -370,10 +358,7 @@ export default function PrincipalAcademicsPage() {
               variant="primary"
               onClick={() => enrollStudent.mutate()}
               disabled={
-                !enrollStudentId ||
-                !enrollClassId ||
-                !enrollSectionId ||
-                enrollStudent.isPending
+                !enrollStudentId || !enrollClassId || !enrollSectionId || enrollStudent.isPending
               }
             >
               Enroll Student
@@ -401,9 +386,7 @@ export default function PrincipalAcademicsPage() {
                       className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-sm"
                     >
                       <div>
-                        <p className="font-semibold text-slate-800">
-                          Section {sec.name}
-                        </p>
+                        <p className="font-semibold text-slate-800">Section {sec.name}</p>
                         <p className="text-xs text-slate-500">
                           {sec.classTeacher
                             ? `Class Teacher: ${sec.classTeacher.firstName} ${sec.classTeacher.lastName}`

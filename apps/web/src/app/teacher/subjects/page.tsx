@@ -31,19 +31,19 @@ export default function TeacherSubjectsPage() {
       ) : !data?.items.length ? (
         <Card>
           <CardContent className="p-8 text-center text-sm text-slate-500">
-            You do not have any assigned subjects yet. Contact the Principal to
-            assign your classes and subjects.
+            You do not have any assigned subjects yet. Contact the Principal to assign your classes
+            and subjects.
           </CardContent>
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {data.items.map((item) => (
-            <Card key={item.id} className="transition-colors hover:border-[#1e4356]/40">
+            <Card key={item.id} className="transition-colors hover:border-[#142B4A]/40">
               <CardHeader>
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <CardTitle className="flex items-center gap-2">
-                      <BookOpen className="h-4 w-4 text-[#f7160e]" />
+                      <BookOpen className="h-4 w-4 text-[#059669]" />
                       {item.subject.name}
                     </CardTitle>
                     <p className="mt-1 text-xs text-slate-500">
@@ -59,22 +59,18 @@ export default function TeacherSubjectsPage() {
                     <Users className="h-4 w-4 text-slate-400" />
                     Students
                   </span>
-                  <span className="font-semibold text-slate-900">
-                    {item.studentCount}
-                  </span>
+                  <span className="font-semibold text-slate-900">{item.studentCount}</span>
                 </div>
                 <div className="flex items-center justify-between text-sm text-slate-600">
                   <span className="flex items-center gap-1.5">
                     <ClipboardList className="h-4 w-4 text-slate-400" />
                     Active Assignments
                   </span>
-                  <span className="font-semibold text-slate-900">
-                    {item.activeAssignments}
-                  </span>
+                  <span className="font-semibold text-slate-900">{item.activeAssignments}</span>
                 </div>
                 <Link
                   href="/teacher/assignments"
-                  className="mt-2 block w-full rounded-lg border border-slate-200 py-2 text-center text-xs font-semibold text-[#1e4356] hover:bg-slate-50"
+                  className="mt-2 block w-full rounded-lg border border-slate-200 py-2 text-center text-xs font-semibold text-[#142B4A] hover:bg-slate-50"
                 >
                   Create / View Assignments
                 </Link>

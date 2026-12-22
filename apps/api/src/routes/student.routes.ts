@@ -1,3 +1,4 @@
+import { verifyAttachments } from "../services/storage.service";
 import { Router } from "express";
 import { submitAssignmentSchema } from "@hces/shared";
 import { prisma } from "../lib/prisma";
@@ -30,7 +31,7 @@ router.get("/dashboard", async (req, res, next) => {
   try {
     const { profile, enrollment } = await getStudentContext(
       req.user!.id,
-      req.user?.studentProfile?.id
+      req.user?.studentProfile?.id,
     );
 
     if (!enrollment) {
@@ -39,6 +40,8 @@ router.get("/dashboard", async (req, res, next) => {
         enrollment: null,
         stats: { assignedSubjects: 0, pendingAssignments: 0, completedAssignments: 0 },
         recentAssignments: [],
+        upcoming: [],
+        overdue: 0,
       });
       return;
     }
@@ -77,7 +80,17 @@ router.get("/dashboard", async (req, res, next) => {
       return s && s.status !== "PENDING" && s.status !== "RESUBMISSION_REQUESTED";
     }).length;
 
+    const pending = assignments.filter(
+      (a) =>
+        !a.submissions[0] ||
+        ["PENDING", "RESUBMISSION_REQUESTED"].includes(a.submissions[0].status),
+    );
     res.json({
+      overdue: pending.filter((a) => a.dueDate < new Date()).length,
+      upcoming: pending
+        .filter((a) => a.dueDate >= new Date())
+        .sort((a, b) => +a.dueDate - +b.dueDate)
+        .slice(0, 5),
       profile,
       enrollment,
       stats: {
@@ -96,7 +109,7 @@ router.get("/assignments", async (req, res, next) => {
   try {
     const { profile, enrollment } = await getStudentContext(
       req.user!.id,
-      req.user?.studentProfile?.id
+      req.user?.studentProfile?.id,
     );
 
     if (!enrollment) {
@@ -134,7 +147,7 @@ router.get("/assignments/:id", async (req, res, next) => {
   try {
     const { profile, enrollment } = await getStudentContext(
       req.user!.id,
-      req.user?.studentProfile?.id
+      req.user?.studentProfile?.id,
     );
 
     const assignment = await prisma.assignment.findUnique({
@@ -184,7 +197,7 @@ router.post("/assignments/:id/submit", async (req, res, next) => {
   try {
     const { profile, enrollment } = await getStudentContext(
       req.user!.id,
-      req.user?.studentProfile?.id
+      req.user?.studentProfile?.id,
     );
     const data = submitAssignmentSchema.parse(req.body);
 
@@ -215,16 +228,13 @@ router.post("/assignments/:id/submit", async (req, res, next) => {
       },
     });
 
-    if (
-      existing &&
-      existing.status !== "PENDING" &&
-      existing.status !== "RESUBMISSION_REQUESTED"
-    ) {
+    if (existing && existing.status !== "PENDING" && existing.status !== "RESUBMISSION_REQUESTED") {
       throw badRequest(
-        "Assignment already submitted. Resubmission is only allowed when requested by the teacher."
+        "Assignment already submitted. Resubmission is only allowed when requested by the teacher.",
       );
     }
 
+    await verifyAttachments(data.files, "submissions", req.user!.id);
     const now = new Date();
     const isLate = now > assignment.dueDate;
     const status = isLate ? "LATE" : "SUBMITTED";
@@ -232,6 +242,16 @@ router.post("/assignments/:id/submit", async (req, res, next) => {
 
     const submission = await prisma.$transaction(async (tx) => {
       if (existing) {
+        const claimed = await tx.submission.updateMany({
+          where: {
+            id: existing.id,
+            status: existing.status,
+            attemptNumber: existing.attemptNumber,
+          },
+          data: { status },
+        });
+        if (!claimed.count) throw badRequest("Submission already updated.");
+        await tx.evaluation.deleteMany({ where: { submissionId: existing.id } });
         await tx.submissionFile.deleteMany({
           where: { submissionId: existing.id },
         });
